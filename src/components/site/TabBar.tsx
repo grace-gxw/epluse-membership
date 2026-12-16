@@ -26,7 +26,7 @@ export function TabBar({ member }: { member: boolean }) {
       {tab(menuHref(path, bag.outlet), 'Menu', 'menu', path.startsWith('/menu'))}
       <button className="a-sc" onClick={() => router.push('/card')} aria-label="My stamp card"><span className="a-qi" /><em>Card</em></button>
       {tab('/bag', 'Bag' + (n ? ' · ' + n : ''), 'bag', path === '/bag' || path === '/checkout')}
-      {tab(member ? '/me' : '/join', 'Me', 'me', path === '/me' || path.startsWith('/join'))}
+      {tab(member ? '/me' : '/join', 'Me', 'me', path.startsWith('/me') || path.startsWith('/join'))}
     </nav>
   )
 }

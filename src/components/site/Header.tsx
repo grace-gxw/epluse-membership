@@ -21,7 +21,7 @@ export function Header({ member }: Props) {
     ['Menu', menu, path.startsWith('/menu')],
     ['Outlets', '/#outlets', false],
     ...(member
-      ? ([['Orders', '/orders', path.startsWith('/orders')], ['Perks', '/me#perks', false], ['My pass', '/me', path === '/me']] as [string, string, boolean][])
+      ? ([['Orders', '/orders', path.startsWith('/orders')], ['Perks', '/me/perks', path.startsWith('/me/perks')], ['My pass', '/me', path === '/me']] as [string, string, boolean][])
       : ([['Get in', '/join', path.startsWith('/join')]] as [string, string, boolean][])),
   ]
   const close = () => setOpen(false)
@@ -69,7 +69,7 @@ export function Header({ member }: Props) {
           <img className="lg" onClick={() => router.push('/')} src="/assets/img/14e41f502d2f.png" alt="E+E coffee kitchen" />
           <div className="nv" ref={nv}>
             {links.map(([label, href, on]) => <Link key={label} href={href} className={on ? 'on' : ''}>{label}</Link>)}
-            {member && <Link href="/me" className="">{member.firstName}</Link>}
+            {member && <Link href="/me/profile" className={path.startsWith('/me/profile') ? 'on' : ''}>{member.firstName}</Link>}
             <Link href="/bag" className="bag">Bag · {n}</Link>
             <i className="nvu" ref={nvu} style={{ opacity: 0 }} />
           </div>
@@ -79,7 +79,7 @@ export function Header({ member }: Props) {
       <div id="mm" className={open ? 'o' : ''}>
         {links.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label}</Link>)}
         <Link href="/bag" onClick={close}>Bag ({n})</Link>
-        {member && <Link href="/me" onClick={close}>Profile</Link>}
+        {member && <Link href="/me/profile" onClick={close}>Profile</Link>}
       </div>
     </>
   )
