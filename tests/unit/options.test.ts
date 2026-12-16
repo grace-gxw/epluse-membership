@@ -29,4 +29,10 @@ describe('options', () => {
     expect(validateChoices(groups, [pick('Temperature', 'Iced'), pick('Sweetness', 'Less Sugar'), pick('Ice', 'No Ice'), pick('Milk', 'Soy')])).toBe('Invalid choice for Milk');
     expect(validateChoices(groups, [pick('Temperature', 'Hot'), pick('Sweetness', 'Less Sugar'), pick('Milk', 'Oat Milk', 9000)])).toBeNull();
   });
+  test('validateChoices rejects tampered, duplicate and unknown picks', () => {
+    const groups = drinkGroups({ temps: 'iced', sugar: false, ice: false, milk: true }, 9000);
+    expect(validateChoices(groups, [pick('Milk', 'Oat Milk', 0)])).toBe('Invalid choice for Milk');
+    expect(validateChoices(groups, [pick('Milk', 'Regular Milk'), pick('Milk', 'Regular Milk')])).toBe('Invalid choice for Milk');
+    expect(validateChoices(groups, [pick('Milk', 'Regular Milk'), pick('Toppings', 'Pearl')])).toBe('Invalid choice for Toppings');
+  });
 });

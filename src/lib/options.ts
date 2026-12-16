@@ -41,9 +41,11 @@ export function validateChoices(groups: OptionGroup[], picked: Choice[]): string
   for (const g of groups) {
     if (g.required && !(hot && g.name === 'Ice') && !picked.some((c) => c.group === g.name)) return `Pick a ${g.name}`
   }
+  const seen = new Set<string>()
   for (const c of picked) {
-    const g = groups.find((x) => x.name === c.group)
-    if (!g || !g.choices.some((x) => x.name === c.choice)) return `Invalid choice for ${c.group}`
+    const ok = groups.find((x) => x.name === c.group)?.choices.some((x) => x.name === c.choice && x.price === c.price)
+    if (!ok || seen.has(c.group)) return `Invalid choice for ${c.group}`
+    seen.add(c.group)
   }
   return null
 }
