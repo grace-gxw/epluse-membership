@@ -122,3 +122,6 @@ export const committedPoints = (lines: Pick<BagLine, 'productId' | 'qty' | 'free
 export function mergePairs(productId: number, manual: number | null, ranked: number[], onSale: Set<number>): number[] {
   return [...new Set([...(manual ? [manual] : []), ...ranked])].filter((id) => id !== productId && onSale.has(id)).slice(0, 3)
 }
+
+/** "1 item" / "7 items": every item listed in the category, photo cards and text rows alike. */
+export const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`

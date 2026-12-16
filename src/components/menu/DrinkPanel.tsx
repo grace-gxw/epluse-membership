@@ -54,7 +54,7 @@ export function DrinkPanel({ m, ctx, onClosed }: { m: MenuItem; ctx: MenuCtx; on
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { close(); return }
     if (e.key !== 'Tab') return
-    const f = [...(panel.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href]') ?? [])].filter((x) => !x.closest('fieldset:disabled'))
+    const f = [...(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, a[href]') ?? [])].filter((x) => !x.closest('fieldset:disabled'))
     const first = f[0], last = f[f.length - 1]
     if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last?.focus() }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
@@ -112,7 +112,9 @@ export function DrinkPanel({ m, ctx, onClosed }: { m: MenuItem; ctx: MenuCtx; on
             <div className="cz-rd">
               {red.kind === 'guest' && <Link href={`/join?next=${encodeURIComponent(`/menu/${ctx.outlet}`)}`} onClick={close}>Get in to collect points</Link>}
               {red.kind === 'short' && <span>{red.need} more pts to redeem this</span>}
-              {red.kind === 'ok' && <a href="#" onClick={(e) => { e.preventDefault(); if (!bag.redeemOne(m, sel)) close() }}>Or redeem one for {red.pts} pts</a>}
+              {red.kind === 'ok' && (error
+                ? <span>{error}</span>
+                : <a href="#" onClick={(e) => { e.preventDefault(); if (!bag.redeemOne(m, sel)) close() }}>Or redeem one for {red.pts} pts</a>)}
             </div>
           )}
         </div>

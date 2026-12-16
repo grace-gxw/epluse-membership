@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { drinkGroups, type OptionGroup } from '@/lib/options'
 import {
-  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, mergePairs, memberOff, priceOf, redeemState, searchMenu,
+  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, itemCount, mergePairs, memberOff, priceOf, redeemState, searchMenu,
   type MenuItem,
 } from '@/lib/menu'
 import type { CategoryRow, ProductRow } from '@/lib/file-data'
@@ -117,5 +117,13 @@ describe('the menu', () => {
     expect(searchMenu(menu.categories, 'LATTE').map((c) => [c.name, c.items.map((i) => i.id)])).toEqual([['Coffee', [2003]], ['Signature Drinks', [2011]]])
     expect(searchMenu(menu.categories, 'zzz')).toEqual([])
     expect(searchMenu(menu.categories, '  ')).toBe(menu.categories)
+  })
+})
+
+describe('category count', () => {
+  test('counts every listed item', () => {
+    expect(itemCount(0)).toBe('0 items')
+    expect(itemCount(1)).toBe('1 item')
+    expect(itemCount(7)).toBe('7 items')
   })
 })

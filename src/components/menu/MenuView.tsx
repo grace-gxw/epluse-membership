@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Orbit } from '@/components/home/Orbit'
 import { RunningBand } from '@/components/home/RunningBand'
-import { categoryId, flatItems, searchMenu, type MenuData, type MenuItem } from '@/lib/menu'
+import { categoryId, flatItems, itemCount, searchMenu, type MenuData, type MenuItem } from '@/lib/menu'
 import { useReducedMotion } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import { DrinkPanel } from './DrinkPanel'
@@ -129,7 +129,7 @@ export function MenuView({ menu, ctx, openDrink }: { menu: MenuData; ctx: MenuCt
         const photo = c.items.filter((i) => i.img), plain = c.items.filter((i) => !i.img)
         return (
           <section key={c.name} className="e2-cat" data-alt={ci % 2} id={categoryId(c.name)}><div className="e2-w">
-            <div className="hd rv2"><div className="t"><h2 className="e2-h">{c.name}</h2><span className="e2-cn">{photo.length} {photo.length === 1 ? 'item' : 'items'}</span></div></div>
+            <div className="hd rv2"><div className="t"><h2 className="e2-h">{c.name}</h2><span className="e2-cn">{itemCount(c.items.length)}</span></div></div>
             {photo.length > 0 && <div className="e2-grid">{photo.map((m) => <Card key={m.id} m={m} ctx={ctx} member={member} act={act} />)}</div>}
             {plain.length > 0 && (
               <div className="e2-also">
