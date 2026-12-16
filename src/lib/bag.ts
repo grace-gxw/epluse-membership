@@ -8,7 +8,7 @@ export type BagAction =
   | { type: 'qty'; key: string; delta: number }
   | { type: 'remove'; key: string }
   | { type: 'replace'; key: string; line: Omit<BagLine, 'key'> }
-  | { type: 'sync'; drop: number[]; reprice: { productId: number; from: number; to: number }[] }
+  | { type: 'sync'; drop: number[]; dropFree?: number[]; reprice: { productId: number; from: number; to: number }[] }
   | { type: 'clear' }
   | { type: 'dismissConflict' }
 
@@ -46,7 +46,8 @@ export function bagReducer(s: Bag, a: BagAction): Bag {
     case 'remove': return settle(s.lines.filter((l) => l.key !== a.key), s)
     case 'replace': {
       const at = s.lines.findIndex((l) => l.key === a.key)
-      if (at < 0) return s
+      // A redeemed line is bought with points as it stands: it cannot be edited, and an edit can never turn it into a paid line.
+      if (at < 0 || s.lines[at].free || a.line.free) return s
       const key = lineKey(a.line)
       const dup = s.lines.findIndex((l, i) => i !== at && l.key === key)
       const lines = dup >= 0
@@ -57,7 +58,7 @@ export function bagReducer(s: Bag, a: BagAction): Bag {
     case 'sync': {
       let changed = false
       const lines = s.lines.flatMap((l) => {
-        if (a.drop.includes(l.productId)) { changed = true; return [] }
+        if (a.drop.includes(l.productId) || (l.free && a.dropFree?.includes(l.productId))) { changed = true; return [] }
         const r = a.reprice.find((x) => x.productId === l.productId && x.from === l.seenUnitPrice)
         if (!r) return [l]
         changed = true

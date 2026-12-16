@@ -49,7 +49,7 @@ export function useBagData() {
         const s = splitNotices(data.notices)
         if (s.changes.length) {
           setChanges((c) => [...c, ...s.changes])
-          dispatch({ type: 'sync', drop: s.drop, reprice: s.reprice })
+          dispatch({ type: 'sync', drop: s.drop, dropFree: s.dropFree, reprice: s.reprice })
         }
       })
       .catch(() => { if (live) setFailed(true) })
@@ -74,7 +74,7 @@ export function useBagData() {
     refuse: useCallback((ns: Notice[]) => {
       const s = splitNotices(ns)
       setChanges((c) => [...c, ...s.changes])
-      dispatch({ type: 'sync', drop: s.drop, reprice: s.reprice })
+      dispatch({ type: 'sync', drop: s.drop, dropFree: s.dropFree, reprice: s.reprice })
       setAgain((n) => n + 1)
     }, [dispatch]),
     clearChanges: useCallback(() => setChanges([]), []),

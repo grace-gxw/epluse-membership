@@ -21,7 +21,7 @@ export type BagContext = {
   fee: number
 }
 
-const Input = z.object({ outlet: OutletId, productIds: z.array(z.number().int()).max(50) })
+const Input = z.object({ outlet: OutletId, productIds: z.array(z.number().int().positive()).max(50) })
 
 /** Read-only: what the bag and checkout pages show around the lines (names, photos, choices, hours, suggestions). */
 export async function bagContext(i: { outlet: string; productIds: number[] }): Promise<BagContext | null> {

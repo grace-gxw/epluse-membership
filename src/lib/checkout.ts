@@ -23,6 +23,8 @@ export function outcomeOf(r: PlaceResult, payment: 'gateway' | 'counter'): Outco
 /** The key lives until the server has answered. Only a call that threw (no answer) may be retried with the same key. */
 export type Attempt = 'threw' | 'responded' | 'bag-changed'
 export const keyAfter = (key: string | null, e: Attempt): string | null => (e === 'threw' ? key : null)
+/** After a call that threw: the key comes back only if the bag is still the one that was sent. */
+export const restoreKey = (key: string, sentSig: string, nowSig: string): string | null => (sentSig === nowSig ? keyAfter(key, 'threw') : null)
 export const keyFor = (key: string | null, fresh: () => string = () => crypto.randomUUID()): string => key ?? fresh()
 
 export function pickupError(name: string, phone: string): string | null {
@@ -47,7 +49,10 @@ export function splitNotices(ns: Notice[]) {
   return {
     soldOut: ns.filter((n) => n.kind === 'sold_out'),
     changes: ns.filter((n) => n.kind !== 'sold_out'),
-    drop: ns.filter((n) => n.kind === 'removed' || n.kind === 'not_redeemable').map((n) => n.productId),
+    /** Products that left the menu: every line of them goes. */
+    drop: ns.filter((n) => n.kind === 'removed').map((n) => n.productId),
+    /** No points price: only the redeemed line goes, paid lines of the same product stay. */
+    dropFree: ns.filter((n) => n.kind === 'not_redeemable').map((n) => n.productId),
     reprice: ns.filter((n) => n.kind === 'price_changed').map((n) => ({ productId: n.productId, from: n.from ?? 0, to: n.to ?? 0 })),
   }
 }

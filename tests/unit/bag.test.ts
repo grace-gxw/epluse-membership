@@ -81,3 +81,19 @@ describe('sync (apply what pricing found)', () => {
     expect(bagReducer(s, { type: 'sync', drop: [], reprice: [] })).toBe(s)
   })
 })
+
+describe('redeemed lines', () => {
+  const free = { ...latte, free: true, options: [], seenUnitPrice: 0 }
+  const s = bagReducer(bagReducer(empty, { type: 'add', outlet: 'gmp', line: free }), { type: 'add', outlet: 'gmp', line: latte })
+  it('cannot be edited, and an edit can never make a free line paid', () => {
+    expect(bagReducer(s, { type: 'replace', key: s.lines[0].key, line: { ...latte, free: false } })).toBe(s)
+    expect(bagReducer(s, { type: 'replace', key: s.lines[0].key, line: free })).toBe(s)
+  })
+  it('a paid line cannot be edited into a free one either', () => {
+    expect(bagReducer(s, { type: 'replace', key: s.lines[1].key, line: free })).toBe(s)
+  })
+  it('sync with dropFree removes the free line and keeps the paid line of the same product', () => {
+    const t = bagReducer(s, { type: 'sync', drop: [], dropFree: [1], reprice: [] })
+    expect(t.lines.map((l) => l.free)).toEqual([false])
+  })
+})

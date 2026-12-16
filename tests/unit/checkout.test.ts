@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  headsUp, keyAfter, keyFor, localTotals, noticeText, optionParts, outcomeOf, pickupError, slotLabel, splitNotices,
+  headsUp, keyAfter, keyFor, restoreKey, localTotals, noticeText, optionParts, outcomeOf, pickupError, slotLabel, splitNotices,
 } from '@/lib/checkout'
 import type { BagLine, Notice } from '@/lib/pricing'
 
@@ -17,6 +17,15 @@ describe('idempotency key', () => {
     expect(keyAfter('a', 'responded')).toBeNull()
     expect(keyAfter('a', 'bag-changed')).toBeNull()
     expect(keyFor(keyAfter('a', 'responded'), () => 'b')).toBe('b')
+  })
+})
+
+describe('key after a call that threw', () => {
+  test('comes back when the bag is the one that was sent', () => {
+    expect(restoreKey('a', 'bag1', 'bag1')).toBe('a')
+  })
+  test('does not come back when the bag changed while the request was pending', () => {
+    expect(restoreKey('a', 'bag1', 'bag2')).toBeNull()
   })
 })
 
@@ -72,7 +81,8 @@ describe('notices', () => {
     ]
     const s = splitNotices(n)
     expect(s.soldOut.map((x) => x.productId)).toEqual([1])
-    expect(s.drop).toEqual([2, 3])
+    expect(s.drop).toEqual([2])
+    expect(s.dropFree).toEqual([3])
     expect(s.reprice).toEqual([{ productId: 4, from: 1, to: 2 }])
     expect(s.changes.map((x) => x.productId)).toEqual([2, 3, 4])
   })

@@ -76,7 +76,7 @@ export function BagView() {
                     </div>
                     <Chips l={l} />
                     <div className="o-la">
-                      <a href="#" onClick={(e) => { e.preventDefault(); edit(l) }}>Edit</a>
+                      {!l.free && <a href="#" onClick={(e) => { e.preventDefault(); edit(l) }}>Edit</a>}
                       <a href="#" onClick={(e) => { e.preventDefault(); dispatch({ type: 'remove', key: l.key }) }}>Remove</a>
                     </div>
                   </div>

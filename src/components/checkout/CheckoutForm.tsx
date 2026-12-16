@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { placeOrder } from '@/app/(site)/checkout/actions'
-import { keyAfter, keyFor, optionParts, outcomeOf, pickupError, type PlaceResult } from '@/lib/checkout'
+import { keyAfter, keyFor, restoreKey, optionParts, outcomeOf, pickupError, type PlaceResult } from '@/lib/checkout'
+import { isPickupPhone } from '@/lib/phone'
 import { errorMessage } from '@/lib/errors'
 import { placeholderImage } from '@/lib/home-data'
 import { rp } from '@/lib/money'
@@ -37,12 +38,19 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
   const [pending, setPending] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const key = useRef<string | null>(null)
+  const sigNow = useRef('')
   const now = useSyncExternalStore(tick, minute, () => 0)
 
   const lines = bag.lines.length
   // The idempotency key belongs to one bag: any change to it ends the key.
   const sig = JSON.stringify(bag.lines)
-  useEffect(() => { key.current = keyAfter(key.current, 'bag-changed') }, [sig])
+  useEffect(() => { sigNow.current = sig; key.current = keyAfter(key.current, 'bag-changed') }, [sig])
+  // Back or the browser's cache can restore this page after a payment redirect: the button must work again.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) setPending(false) }
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [])
   // An empty bag has nothing to check out. Not while leaving: placing the order empties it on purpose.
   useEffect(() => { if (d.hydrated && !lines && !leaving) router.replace('/bag') }, [d.hydrated, lines, leaving, router])
 
@@ -61,12 +69,13 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
     setErr('')
     setPending(true)
     const k = (key.current = keyFor(key.current))
+    const sent = sig
     let r: PlaceResult
     try {
       r = await placeOrder({ outlet: bag.outlet, lines: bag.lines, pickupName: name.trim(), pickupPhone: phone, pickupAt: chosen === 'asap' ? null : chosen, payment: pay, idempotencyKey: k })
     } catch {
       // No answer: the order may exist, so the next try keeps the key and gets that order back.
-      key.current = keyAfter(k, 'threw')
+      key.current = restoreKey(k, sent, sigNow.current)
       setErr(errorMessage(''))
       setPending(false)
       return
@@ -95,8 +104,8 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
             <section className="o-st"><span className="o-n">01</span><div><h3>You</h3>
               <p className="mut">{profile ? `Ordering as ${profile.name} · ${profile.code}. Points from this order go to this pass.` : 'Get in first, then this order earns points.'}</p>
               <div className="o-f2">
-                <label><span className="lb">Name for pickup</span><input className="inp" value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} /></label>
-                <label><span className="lb">Phone</span><input className="inp" value={phone} type="tel" inputMode="tel" autoComplete="tel" onChange={(e) => setPhone(e.target.value)} onBlur={() => setTouched(true)} /></label>
+                <label><span className="lb">Name for pickup</span><input className="inp" value={name} maxLength={60} autoComplete="name" aria-invalid={touched && !name.trim() ? true : undefined} aria-describedby="co-err" onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)} /></label>
+                <label><span className="lb">Phone</span><input className="inp" value={phone} aria-invalid={touched && !isPickupPhone(phone) ? true : undefined} aria-describedby="co-err" type="tel" inputMode="tel" autoComplete="tel" onChange={(e) => setPhone(e.target.value)} onBlur={() => setTouched(true)} /></label>
               </div></div></section>
             <section className="o-st"><span className="o-n">02</span><div><h3>Pickup at {ctx.outlet.name}</h3>
               <p className="mut">{ctx.outlet.sub}. Collect at the counter and show your order reference.{hours?.openTime && hours.closeTime ? ` Open ${show(hours.openTime)} to ${show(hours.closeTime)}.` : ' Opening hours are set by the outlet team.'}</p>
@@ -136,7 +145,7 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
             <div className="lb" style={{ marginTop: 14 }}>To pay{counter ? ' at pickup' : ''}</div>
             <div className="sf" style={{ fontSize: '42.1px', margin: '8px 0' }}>{rp(d.totals.total)}</div>
             <p className="mut">Earns {d.totals.pointsEarned} pts when you collect.</p>
-            <div className="err" role={shownErr ? 'alert' : undefined}>{shownErr}</div>
+            <div className="err" id="co-err" role="alert">{shownErr}</div>
             <button className="btn" id="pob" style={{ width: '100%', marginTop: 12 }} disabled={blocked} aria-busy={pending} onClick={submit}>Place order <span className="ar">→</span></button>
             <p className="mut o-fine">{counter ? 'You pay at the counter. The outlet confirms your order first.' : 'Paid online. The outlet starts your order once the payment is confirmed.'}</p>
           </aside>
