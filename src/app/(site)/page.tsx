@@ -1,9 +1,7 @@
 import { getMember } from '@/lib/auth'
-import { fileMode } from '@/lib/file-data'
 import { greeting } from '@/lib/greeting'
 import { buildHome } from '@/lib/home-data'
-import { loadCategories, loadOutletPrices, loadOutlets, loadProducts, loadSiteSettings } from '@/lib/site-data'
-import { supabaseServer } from '@/lib/supabase/server'
+import { loadBalance, loadCategories, loadOutletPrices, loadOutlets, loadProducts, loadSiteSettings } from '@/lib/site-data'
 import { tierFor } from '@/lib/tiers'
 import { DayAtEE } from '@/components/home/DayAtEE'
 import { Hero } from '@/components/home/Hero'
@@ -16,19 +14,6 @@ import { StampTeaser } from '@/components/home/StampTeaser'
 import { SweetMoments } from '@/components/home/SweetMoments'
 import { TheIndex } from '@/components/home/TheIndex'
 
-type Balance = { balance: number; lifetime: number; stamps: number }
-
-async function balanceOf(userId: string): Promise<Balance> {
-  const none = { balance: 0, lifetime: 0, stamps: 0 }
-  if (fileMode) return none
-  try {
-    const sb = await supabaseServer()
-    const { data, error } = await sb.rpc('member_balance', { p_member: userId })
-    const r = Array.isArray(data) ? data[0] : data
-    return error || !r ? none : { balance: r.balance ?? 0, lifetime: r.lifetime ?? 0, stamps: r.stamps ?? 0 }
-  } catch { return none }
-}
-
 export default async function Home() {
   const outlets = await loadOutlets()
   const [categories, products, priceSets, settings, gate] = await Promise.all([
@@ -36,7 +21,7 @@ export default async function Home() {
   ])
   const home = buildHome({ outlets, categories, products, prices: priceSets.flat() })
   const m = gate.kind === 'member' ? gate.member : null
-  const bal = m ? await balanceOf(m.userId) : null
+  const bal = m ? await loadBalance(m.userId) : null
   const tier = bal ? tierFor(bal.lifetime, settings.tiers).name : ''
 
   return (

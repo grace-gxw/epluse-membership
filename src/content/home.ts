@@ -103,3 +103,6 @@ export const PERK_CARDS: [string, string][] = [
 /** Product ids whose photographs make the collage beside "Good days add up." */
 export const PERK_PHOTO_IDS = [2003, 2012]
 export const INVITE_PHOTO_ID = 2003
+
+/** Products tagged "New" on the menu (prototype NEWS, v-menu). */
+export const NEW_IDS = [2101, 2102, 2103, 2104]
