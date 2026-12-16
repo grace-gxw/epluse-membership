@@ -1,0 +1,62 @@
+import 'server-only'
+import {
+  fileCategories, fileMode, fileOutletProducts, fileOutlets, fileProducts, fileSettings,
+  type CategoryRow, type OutletProductRow, type OutletRow, type ProductRow,
+} from './file-data'
+import { supabaseServer } from './supabase/server'
+
+// One place that decides where public page data comes from: the seed files in file mode, Supabase otherwise.
+// Column names are the same in both, so pages never branch on the mode themselves.
+
+export type SiteSettings = {
+  earnRate: number; pointsDivisor: number; tiers: [string, number][]; stampGoal: number
+  welcomePoints: number; expiryMonths: number
+}
+
+function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message)
+  return r.data ?? ([] as unknown as T)
+}
+
+function one<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error || !r.data) throw new Error(r.error?.message ?? 'row not found')
+  return r.data
+}
+
+export async function loadOutlets(): Promise<OutletRow[]> {
+  if (fileMode) return fileOutlets()
+  const sb = await supabaseServer()
+  return ok(await sb.from('outlets').select('id, name, short_name, city, sort, open_time, close_time, slot_minutes, lead_minutes').order('sort'))
+}
+
+export async function loadCategories(): Promise<CategoryRow[]> {
+  if (fileMode) return fileCategories()
+  const sb = await supabaseServer()
+  return ok(await sb.from('categories').select('id, name, sort, hidden').order('sort'))
+}
+
+/** Every product that is not archived, display-only items (cakes, pastries) included. */
+export async function loadProducts(): Promise<ProductRow[]> {
+  if (fileMode) return fileProducts()
+  const sb = await supabaseServer()
+  return ok(await sb.from('products')
+    .select('id, name, category_id, kind, description, image_path, drink_profile, option_groups, pair_product_id, archived')
+    .eq('archived', false).order('id')) as unknown as ProductRow[]
+}
+
+/** Price and availability per orderable product at one outlet. */
+export async function loadOutletPrices(outlet: string): Promise<OutletProductRow[]> {
+  if (fileMode) return fileOutletProducts(outlet)
+  const sb = await supabaseServer()
+  return ok(await sb.from('outlet_products').select('outlet_id, product_id, price, available').eq('outlet_id', outlet)) as unknown as OutletProductRow[]
+}
+
+export async function loadSiteSettings(): Promise<SiteSettings> {
+  if (fileMode) {
+    const s = fileSettings()
+    return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: 50, expiryMonths: 6 }
+  }
+  const sb = await supabaseServer()
+  const s = one<{ earn_rate: number; points_divisor: number; tiers: [string, number][]; stamp_goal: number; welcome_points: number; points_expiry_months: number }>(await sb.from('settings').select('earn_rate, points_divisor, tiers, stamp_goal, welcome_points, points_expiry_months').single())
+  return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: s.welcome_points, expiryMonths: s.points_expiry_months }
+}

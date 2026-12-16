@@ -14,13 +14,13 @@ export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)
 
 /** Hero entrance: `now` skips the animation (prototype heroIn). */
 export function heroIn(instant = false) {
-  const h = document.querySelector('.e-hero')
+  const h = document.querySelector('.r-hero') ?? document.querySelector('.e-hero')
   if (!h) return
   if (instant) h.classList.add('now')
   h.classList.add('go')
 }
 
-const REVEAL = '.m-up,.m-ln,.m-stg,.m-clip,.m-wipe,.m-slide,.m-card'
+const REVEAL = '.m-up,.m-ln,.m-stg,.m-clip,.m-wipe,.m-slide,.m-card,.rr,.s74'
 
 /** Adds `in` to entrance elements as they scroll into view (at once under reduced motion). Elements added later (Suspense, client fetch) are picked up by a MutationObserver on #app. */
 export function useReveal(): void {

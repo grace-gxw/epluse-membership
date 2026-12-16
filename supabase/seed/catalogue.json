@@ -1,9 +1,9 @@
 {
 "outlets": [
 {"id":"gmp","name":"E+E GMP","short":"Gajah Mada Plaza","city":"Jakarta","sort":1},
-{"id":"tri","name":"E+E Trisakti","short":"Trisakti Campus","city":"Jakarta","sort":2},
+{"id":"tri","name":"E+E Trisakti","short":"Trisakti","city":"Jakarta","sort":2},
 {"id":"sem","name":"E+E Semanggi","short":"Semanggi","city":"Jakarta","sort":3},
-{"id":"moi","name":"E+E MOI","short":"Mall of Indonesia","city":"Jakarta","sort":4},
+{"id":"moi","name":"E+E MOI","short":"MOI","city":"Jakarta","sort":4},
 {"id":"tng","name":"E+E Tangerang","short":"Tangerang","city":"Tangerang","sort":5},
 {"id":"feb","name":"E+E FEB UI","short":"FEB UI","city":"Depok","sort":6}
 ],
