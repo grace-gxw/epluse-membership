@@ -26,6 +26,13 @@ export function Header({ member }: Props) {
   ]
   const close = () => setOpen(false)
 
+  useEffect(() => {
+    if (!open) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [open])
+
   // Header states from the prototype: `sc` once scrolled, `hd` hidden while scrolling down, `hd-g` transparent over the guest hero.
   useEffect(() => {
     const h = hd.current
@@ -73,10 +80,10 @@ export function Header({ member }: Props) {
             <Link href="/bag" className="bag">Bag · {n}</Link>
             <i className="nvu" ref={nvu} style={{ opacity: 0 }} />
           </div>
-          <button className="bg" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><i /><i /></button>
+          <button className="bg" aria-label="Menu" aria-expanded={open} aria-controls="mm" onClick={() => setOpen((o) => !o)}><i /><i /></button>
         </div>
       </header>
-      <div id="mm" className={open ? 'o' : ''}>
+      <div id="mm" className={open ? 'o' : ''} inert={!open}>
         {links.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label}</Link>)}
         <Link href="/bag" onClick={close}>Bag ({n})</Link>
         {member && <Link href="/me/profile" onClick={close}>Profile</Link>}

@@ -53,7 +53,7 @@ export function parseBag(raw: string | null): Bag {
   try {
     const v = JSON.parse(raw)
     if (!v || !Array.isArray(v.lines) || (v.outlet !== null && typeof v.outlet !== 'string')) return EMPTY
-    return { outlet: v.outlet, lines: v.lines }
+    return typeof v.conflict === 'string' ? { outlet: v.outlet, lines: v.lines, conflict: v.conflict } : { outlet: v.outlet, lines: v.lines }
   } catch { return EMPTY }
 }
 
@@ -62,7 +62,8 @@ let cached: Bag = EMPTY
 const listeners = new Set<() => void>()
 
 function snapshot(): Bag {
-  const raw = localStorage.getItem(STORAGE_KEY)
+  let raw: string | null = null
+  try { raw = localStorage.getItem(STORAGE_KEY) } catch { /* storage blocked: empty bag */ }
   if (raw !== cachedRaw) { cachedRaw = raw; cached = parseBag(raw) }
   return cached
 }

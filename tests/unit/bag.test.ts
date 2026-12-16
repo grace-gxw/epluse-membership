@@ -35,6 +35,11 @@ describe('bagReducer', () => {
 })
 
 describe('parseBag', () => {
+  it('round-trips a conflict through storage', () => {
+    const s = bagReducer(bagReducer(empty, { type: 'add', outlet: 'gmp', line: latte }), { type: 'add', outlet: 'tri', line: latte })
+    expect(parseBag(JSON.stringify(s)).conflict).toBe('tri')
+  })
+
   it('falls back to an empty bag on corrupt or malformed storage', () => {
     expect(parseBag('{nope')).toEqual(empty)
     expect(parseBag(null)).toEqual(empty)

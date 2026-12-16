@@ -16,7 +16,7 @@ export function TabBar({ member }: { member: boolean }) {
   const [bag] = useBag()
   const n = bagCount(bag.lines)
   const tab = (href: string, label: string, icon: keyof typeof ICON, on: boolean) => (
-    <button key={label} className={on ? 'on' : ''} onClick={() => router.push(href)}>
+    <button key={label} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => router.push(href)}>
       <svg viewBox="0 0 24 24" aria-hidden="true">{ICON[icon]}</svg><em>{label}</em>
     </button>
   )
@@ -24,7 +24,7 @@ export function TabBar({ member }: { member: boolean }) {
     <nav id="tb" aria-label="App">
       {tab('/', 'Home', 'home', path === '/')}
       {tab(menuHref(path, bag.outlet), 'Menu', 'menu', path.startsWith('/menu'))}
-      <button className="a-sc" onClick={() => router.push('/card')} aria-label="My stamp card"><span className="a-qi" /><em>Card</em></button>
+      <button className="a-sc" aria-current={path === '/card' ? 'page' : undefined} onClick={() => router.push('/card')} aria-label="My stamp card"><span className="a-qi" /><em>Card</em></button>
       {tab('/bag', 'Bag' + (n ? ' · ' + n : ''), 'bag', path === '/bag' || path === '/checkout')}
       {tab(member ? '/me' : '/join', 'Me', 'me', path.startsWith('/me') || path.startsWith('/join'))}
     </nav>
