@@ -1,18 +1,30 @@
 'use client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { buildLine, choicesOf, defaultSelection, MAX_NOTE, MAX_QTY, memberOff, priceOf, type MenuItem, type Selection } from '@/lib/menu'
+import { useState, useSyncExternalStore } from 'react'
+import { useBag } from '@/lib/bag'
+import { buildLine, choicesOf, MAX_NOTE, MAX_QTY, memberOff, priceOf, selectionOf, type MenuItem, type Selection } from '@/lib/menu'
 import { rp } from '@/lib/money'
+import type { BagLine } from '@/lib/pricing'
 import { useAddToBag, type MenuCtx } from './useAddToBag'
 
-/** Everything on a product page from the price down: options, note, quantity, add, and the points route. */
-export function ProductForm({ m, ctx, outletName }: { m: MenuItem; ctx: MenuCtx; outletName: string }) {
+const noop = () => () => {}
+const search = () => location.search
+
+/** Everything on a product page from the price down. Opened from the bag with ?edit=<line key>, it edits that line instead. */
+export function ProductForm(p: { m: MenuItem; ctx: MenuCtx; outletName: string }) {
+  const [bag] = useBag()
+  const key = new URLSearchParams(useSyncExternalStore(noop, search, () => '')).get('edit')
+  const edit = key ? bag.lines.find((l) => l.key === key && l.productId === p.m.id && !l.free) : undefined
+  return <ProductFormBody key={edit?.key ?? 'new'} {...p} edit={edit} />
+}
+
+function ProductFormBody({ m, ctx, outletName, edit }: { m: MenuItem; ctx: MenuCtx; outletName: string; edit?: BagLine }) {
   const router = useRouter()
   const bag = useAddToBag(ctx)
-  const [sel, setSel] = useState<Selection>(() => defaultSelection(m.groups))
-  const [qty, setQty] = useState(1)
-  const [note, setNote] = useState('')
+  const [sel, setSel] = useState<Selection>(() => selectionOf(m.groups, edit?.options ?? []))
+  const [qty, setQty] = useState(edit?.qty ?? 1)
+  const [note, setNote] = useState(edit?.note ?? '')
   const options = choicesOf(m.groups, sel)
   const { error } = buildLine(m, sel, qty, note, { isMember: bag.isMember })
   const unit = priceOf(m, options, false, bag.isMember)
@@ -35,7 +47,8 @@ export function ProductForm({ m, ctx, outletName }: { m: MenuItem; ctx: MenuCtx;
       <form id="pf" onSubmit={(e) => {
         e.preventDefault()
         if (blocked) return
-        if (!bag.add(m, sel, qty, note)) router.push(`/menu/${ctx.outlet}`)
+        if (edit) { if (!bag.update(edit.key, m, sel, qty, note)) router.push('/bag') }
+        else if (!bag.add(m, sel, qty, note)) router.push(`/menu/${ctx.outlet}`)
       }}>
         {m.groups.map((g, gi) => (
           <fieldset className="o-og" key={g.name}><legend>{g.name} <span>{g.required ? 'Pick one' : 'Optional'}</span></legend>
@@ -54,7 +67,7 @@ export function ProductForm({ m, ctx, outletName }: { m: MenuItem; ctx: MenuCtx;
             <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="One less">−</button><b id="pqv">{qty}</b>
             <button type="button" onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))} aria-label="One more">+</button>
           </div>
-          <button className="btn" disabled={blocked} type="submit">Add to bag · <span id="pt">{rp(unit * qty)}</span></button>
+          <button className="btn" disabled={blocked} type="submit">{edit ? 'Update bag' : 'Add to bag'} · <span id="pt">{rp(unit * qty)}</span></button>
         </div>
         {error && m.available && <div className="err" role="alert">{error}</div>}
       </form>

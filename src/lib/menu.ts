@@ -77,6 +77,16 @@ export function defaultSelection(groups: OptionGroup[]): Selection {
   return sel
 }
 
+/** The panel choices a saved line stands for. Groups the line has no choice for start on their default. */
+export function selectionOf(groups: OptionGroup[], options: Choice[]): Selection {
+  const sel = defaultSelection(groups)
+  for (const g of groups) {
+    const o = options.find((x) => x.group === g.name)
+    if (o && g.choices.some((c) => c.name === o.choice)) sel[g.name] = o.choice
+  }
+  return sel
+}
+
 const isHot = (sel: Selection) => sel.Temperature === 'Hot'
 
 /** The choices a selection stands for, in group order. Ice is dropped for hot drinks. */

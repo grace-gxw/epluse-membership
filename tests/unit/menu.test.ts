@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { drinkGroups, type OptionGroup } from '@/lib/options'
 import {
-  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, itemCount, mergePairs, memberOff, priceOf, redeemState, searchMenu,
+  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, itemCount, mergePairs, memberOff, priceOf, redeemState, searchMenu, selectionOf,
   type MenuItem,
 } from '@/lib/menu'
 import type { CategoryRow, ProductRow } from '@/lib/file-data'
@@ -125,5 +125,21 @@ describe('category count', () => {
     expect(itemCount(0)).toBe('0 items')
     expect(itemCount(1)).toBe('1 item')
     expect(itemCount(7)).toBe('7 items')
+  })
+})
+
+describe('editing a line', () => {
+  test('selectionOf reads a saved line back into the panel choices', () => {
+    const m = item()
+    const sel = { ...defaultSelection(m.groups), Temperature: 'Hot', ...oat }
+    const { line } = buildLine(m, sel, 2, 'x', { isMember: false })
+    const back = selectionOf(m.groups, line.options)
+    expect(back.Temperature).toBe('Hot')
+    expect(back.Milk).toBe('Oat Milk')
+    expect(choicesOf(m.groups, back)).toEqual(line.options)
+  })
+  test('a group the line does not have starts on its default', () => {
+    const m = item()
+    expect(selectionOf(m.groups, [])).toEqual(defaultSelection(m.groups))
   })
 })

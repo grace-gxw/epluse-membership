@@ -7,6 +7,8 @@ export type BagAction =
   | { type: 'add'; outlet: string; line: Omit<BagLine, 'key'> }
   | { type: 'qty'; key: string; delta: number }
   | { type: 'remove'; key: string }
+  | { type: 'replace'; key: string; line: Omit<BagLine, 'key'> }
+  | { type: 'sync'; drop: number[]; reprice: { productId: number; from: number; to: number }[] }
   | { type: 'clear' }
   | { type: 'dismissConflict' }
 
@@ -42,6 +44,27 @@ export function bagReducer(s: Bag, a: BagAction): Bag {
       return settle(lines, s)
     }
     case 'remove': return settle(s.lines.filter((l) => l.key !== a.key), s)
+    case 'replace': {
+      const at = s.lines.findIndex((l) => l.key === a.key)
+      if (at < 0) return s
+      const key = lineKey(a.line)
+      const dup = s.lines.findIndex((l, i) => i !== at && l.key === key)
+      const lines = dup >= 0
+        ? s.lines.flatMap((l, i) => (i === at ? [] : i === dup ? [{ ...l, qty: clamp(l.qty + a.line.qty) }] : [l]))
+        : s.lines.map((l, i) => (i === at ? { ...a.line, key, qty: clamp(a.line.qty) } : l))
+      return { ...s, lines }
+    }
+    case 'sync': {
+      let changed = false
+      const lines = s.lines.flatMap((l) => {
+        if (a.drop.includes(l.productId)) { changed = true; return [] }
+        const r = a.reprice.find((x) => x.productId === l.productId && x.from === l.seenUnitPrice)
+        if (!r) return [l]
+        changed = true
+        return [{ ...l, seenUnitPrice: r.to }]
+      })
+      return changed ? settle(lines, s) : s
+    }
     case 'clear': return EMPTY
     case 'dismissConflict': return { outlet: s.outlet, lines: s.lines }
   }

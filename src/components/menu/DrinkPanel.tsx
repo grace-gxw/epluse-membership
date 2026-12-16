@@ -4,22 +4,23 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { placeholderImage } from '@/lib/home-data'
-import { buildLine, choicesOf, defaultSelection, MAX_NOTE, MAX_QTY, memberOff, priceOf, type MenuItem, type Selection } from '@/lib/menu'
+import { buildLine, choicesOf, MAX_NOTE, MAX_QTY, memberOff, priceOf, selectionOf, type MenuItem, type Selection } from '@/lib/menu'
 import { rp } from '@/lib/money'
 import { useReducedMotion } from '@/lib/motion'
+import type { BagLine } from '@/lib/pricing'
 import { useAddToBag, type MenuCtx } from './useAddToBag'
 
 const noop = () => () => {}
 
 /** The side panel for a drink: its own choices, a note, quantity and the total as it changes. */
-export function DrinkPanel({ m, ctx, onClosed }: { m: MenuItem; ctx: MenuCtx; onClosed: () => void }) {
+export function DrinkPanel({ m, ctx, onClosed, edit }: { m: MenuItem; ctx: MenuCtx; onClosed: () => void; edit?: BagLine }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false) // a portal needs the document
   const reduced = useReducedMotion()
   const bag = useAddToBag(ctx)
   const [on, setOn] = useState(false)
-  const [sel, setSel] = useState<Selection>(() => defaultSelection(m.groups))
-  const [qty, setQty] = useState(1)
-  const [note, setNote] = useState('')
+  const [sel, setSel] = useState<Selection>(() => selectionOf(m.groups, edit?.options ?? []))
+  const [qty, setQty] = useState(edit?.qty ?? 1)
+  const [note, setNote] = useState(edit?.note ?? '')
   const panel = useRef<HTMLElement>(null)
   const closing = useRef(false)
 
@@ -59,7 +60,7 @@ export function DrinkPanel({ m, ctx, onClosed }: { m: MenuItem; ctx: MenuCtx; on
     if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last?.focus() }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
   }
-  const submit = () => { if (!bag.add(m, sel, qty, note)) close() }
+  const submit = () => { if (!(edit ? bag.update(edit.key, m, sel, qty, note) : bag.add(m, sel, qty, note))) close() }
 
   return createPortal(
     <div id="cz" className={`cz${on ? ' on' : ''}`} onKeyDown={keys}>
@@ -105,10 +106,10 @@ export function DrinkPanel({ m, ctx, onClosed }: { m: MenuItem; ctx: MenuCtx; on
               <button type="button" onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))} aria-label="One more">+</button>
             </div>
             <button className="cz-go" type="button" disabled={!!error || !m.available} style={error ? { opacity: 0.45, cursor: 'not-allowed' } : undefined} onClick={submit}>
-              Add to order<span id="czT2">{rp(unit * qty)}</span>
+              {edit ? 'Update order' : 'Add to order'}<span id="czT2">{rp(unit * qty)}</span>
             </button>
           </div>
-          {red.kind !== 'none' && (
+          {!edit && red.kind !== 'none' && (
             <div className="cz-rd">
               {red.kind === 'guest' && <Link href={`/join?next=${encodeURIComponent(`/menu/${ctx.outlet}`)}`} onClick={close}>Get in to collect points</Link>}
               {red.kind === 'short' && <span>{red.need} more pts to redeem this</span>}

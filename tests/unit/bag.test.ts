@@ -46,3 +46,38 @@ describe('parseBag', () => {
     expect(parseBag('{"outlet":3,"lines":"x"}')).toEqual(empty)
   })
 })
+
+describe('replace (edit a line in place)', () => {
+  const two = (): Bag => bagReducer(bagReducer(empty, { type: 'add', outlet: 'gmp', line: latte }), { type: 'add', outlet: 'gmp', line: { ...latte, productId: 2, options: [] } })
+  it('swaps the line where it stands and re-keys it', () => {
+    const s = two()
+    const t = bagReducer(s, { type: 'replace', key: s.lines[0].key, line: { ...latte, qty: 3, options: [], note: 'warm' } })
+    expect(t.lines).toHaveLength(2)
+    expect(t.lines[0]).toMatchObject({ productId: 1, qty: 3, note: 'warm', key: lineKey({ ...latte, options: [], note: 'warm' }) })
+    expect(t.lines[1]).toEqual(s.lines[1])
+  })
+  it('merges into an identical line and keeps quantity within 20', () => {
+    const s = two()
+    const t = bagReducer(s, { type: 'replace', key: s.lines[0].key, line: { ...s.lines[1], qty: 19 } })
+    expect(t.lines).toHaveLength(1)
+    expect(t.lines[0].qty).toBe(20)
+  })
+  it('ignores an unknown key', () => {
+    const s = two()
+    expect(bagReducer(s, { type: 'replace', key: 'nope', line: latte })).toBe(s)
+  })
+})
+
+describe('sync (apply what pricing found)', () => {
+  const s = bagReducer(bagReducer(empty, { type: 'add', outlet: 'gmp', line: latte }), { type: 'add', outlet: 'gmp', line: { ...latte, productId: 2, options: [], seenUnitPrice: 30000 } })
+  it('drops products and updates a seen price only where it matches', () => {
+    const t = bagReducer(s, { type: 'sync', drop: [2], reprice: [{ productId: 1, from: 37000, to: 40000 }, { productId: 1, from: 1, to: 2 }] })
+    expect(t.lines.map((l) => [l.productId, l.seenUnitPrice])).toEqual([[1, 40000]])
+  })
+  it('empties the bag when every line is dropped', () => {
+    expect(bagReducer(s, { type: 'sync', drop: [1, 2], reprice: [] })).toEqual(empty)
+  })
+  it('returns the same bag when nothing applies', () => {
+    expect(bagReducer(s, { type: 'sync', drop: [], reprice: [] })).toBe(s)
+  })
+})

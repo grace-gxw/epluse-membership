@@ -38,6 +38,14 @@ export function useAddToBag(ctx: MenuCtx) {
       put(line, 'In the bag · ' + m.name)
       return null
     },
+    /** Edit from the bag: the line is replaced where it stands. */
+    update(key: string, m: MenuItem, sel: Selection, qty: number, note: string): string | null {
+      const { line, error } = buildLine(m, sel, qty, note, { isMember })
+      if (error) return error
+      dispatch({ type: 'replace', key, line })
+      toast('Updated · ' + m.name)
+      return null
+    },
     redeemOne(m: MenuItem, sel: Selection): string | null {
       const r = redeemState(m.pts, ctx.member, committed)
       if (r.kind === 'guest') { toast('Get in first to use points'); return null }
