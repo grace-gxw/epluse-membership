@@ -29,6 +29,16 @@ export async function placeOrder(input: unknown): Promise<Result> {
   if (!parsed.success) return { ok: false, error: 'bad_request' }
   const i = parsed.data
 
+  // A retry with the same key must return the stored order, before any pre-check sees changed state (held points, closed outlet).
+  const existing = await supabaseAdmin.from('orders').select('id, ref, status').eq('member_id', gate.member.userId).eq('idempotency_key', i.idempotencyKey).maybeSingle()
+  if (existing.error) return { ok: false, error: existing.error.message }
+  if (existing.data) {
+    const o = existing.data as { id: string; ref: string; status: string }
+    if (o.status !== 'awaiting_payment') return { ok: true, ref: o.ref }
+    const pay = await supabaseAdmin.from('payments').select('redirect_url').eq('order_id', o.id).maybeSingle()
+    return { ok: true, ref: o.ref, redirectUrl: (pay.data as { redirect_url: string | null } | null)?.redirect_url ?? undefined }
+  }
+
   // Prices come from the database only; the client's seenUnitPrice just detects changes.
   const cat = await loadOutletCatalogue(i.outlet, true)
   const bal = await supabaseAdmin.rpc('member_balance', { p_member: gate.member.userId })
@@ -43,17 +53,19 @@ export async function placeOrder(input: unknown): Promise<Result> {
   const order = created.data as { id: string; ref: string; status: string }
   if (i.payment !== 'gateway' || prep.payload.total <= 0 || order.status !== 'awaiting_payment') return { ok: true, ref: order.ref }
 
-  // If this fails the order stays awaiting_payment; Midtrans expiry / hold release cleans it up.
   try {
-    const pay = await supabaseAdmin.from('payments').select('id, redirect_url').eq('order_id', order.id).single()
+    const pay = await supabaseAdmin.from('payments').select('id').eq('order_id', order.id).single()
     if (pay.error) throw new Error(pay.error.message)
-    if (pay.data.redirect_url) return { ok: true, ref: order.ref, redirectUrl: pay.data.redirect_url }   // idempotent replay
     const snap = await snapCreate({ paymentId: pay.data.id, amount: prep.payload.total, name: i.pickupName,
       phone: prep.payload.pickup_phone, finishUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/orders/${order.ref}` })
     const up = await supabaseAdmin.from('payments').update({ snap_token: snap.token, redirect_url: snap.redirectUrl }).eq('id', pay.data.id)
     if (up.error) throw new Error(up.error.message)
     return { ok: true, ref: order.ref, redirectUrl: snap.redirectUrl }
-  } catch {
+  } catch (e) {
+    // No Snap transaction exists, so no expiry notification will come: cancel now to release the points hold.
+    console.error('payment start failed', order.id, e instanceof Error ? e.message : e)
+    const c = await supabaseAdmin.rpc('set_order_status', { p_actor: gate.member.userId, p_order: order.id, p_to: 'cancelled' })
+    if (c.error) console.error('cancel after payment failure failed', order.id, c.error.message)
     return { ok: false, error: 'payment_unavailable' }
   }
 }

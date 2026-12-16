@@ -7,6 +7,7 @@ const chain = (t: string): Record<string, unknown> => {
   const c: Record<string, unknown> = {}
   for (const m of ['select', 'eq', 'update']) c[m] = (...a: unknown[]) => { if (m === 'update') updates.push(a[0]); return c }
   c.single = async () => tables[t]
+  c.maybeSingle = async () => tables[t]
   c.then = (res: (v: unknown) => unknown) => Promise.resolve(tables[t]).then(res)
   return c
 }
@@ -38,6 +39,7 @@ beforeEach(() => {
       product: { id: 2002, name: 'Americano', kind: 'drink', archived: false, drink_profile: null, option_groups: [] } }], error: null },
     'cat:settings': { data: { earn_rate: 10000, points_divisor: 300, service_fee: 0, tiers: [], stamp_goal: 10 }, error: null },
     'cat:campaigns': { data: [], error: null },
+    orders: { data: null, error: null },
     payments: { data: { id: 'pay1', redirect_url: null }, error: null },
   }
 })
@@ -68,6 +70,24 @@ test('counter: no snapCreate', async () => {
 test('snapCreate throws -> payment_unavailable', async () => {
   snapCreate.mockRejectedValue(new Error('midtrans snap 500'))
   expect(await placeOrder(input)).toEqual({ ok: false, error: 'payment_unavailable' })
+  expect(rpc).toHaveBeenCalledWith('set_order_status', { p_actor: 'u1', p_order: 'o1', p_to: 'cancelled' })
+})
+test('retry with an existing key returns the stored order, even if balance/hours changed', async () => {
+  tables.orders = { data: { id: 'o1', ref: 'EE-GMP-1216-001', status: 'awaiting_payment' }, error: null }
+  tables.payments = { data: { redirect_url: 'https://pay/stored' }, error: null }
+  vi.setSystemTime(new Date('2026-12-15T22:50:00Z')) // closed now
+  expect(await placeOrder(input)).toEqual({ ok: true, ref: 'EE-GMP-1216-001', redirectUrl: 'https://pay/stored' })
+  expect(rpc).not.toHaveBeenCalled()
+  expect(snapCreate).not.toHaveBeenCalled()
+  tables.orders = { data: { id: 'o1', ref: 'R', status: 'received' }, error: null }
+  expect(await placeOrder(input)).toEqual({ ok: true, ref: 'R' })
+})
+test('gateway order with total 0 -> no snapCreate', async () => {
+  rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'R', status: 'received' }, error: null })
+  tables['cat:outlet_products'] = { data: [{ price: 0, available: true, ingredient_cost: null,
+    product: { id: 2002, name: 'Americano', kind: 'drink', archived: false, drink_profile: null, option_groups: [] } }], error: null }
+  expect(await placeOrder({ ...input, lines: [{ ...line, seenUnitPrice: 0 }] })).toEqual({ ok: true, ref: 'R' })
+  expect(snapCreate).not.toHaveBeenCalled()
 })
 test('client price is never trusted: stale seenUnitPrice -> changed, no order', async () => {
   const r = await placeOrder({ ...input, lines: [{ ...line, seenUnitPrice: 1 }] })
