@@ -1,0 +1,80 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+
+const getMember = vi.fn(), snapCreate = vi.fn(), rpc = vi.fn()
+const updates: unknown[] = []
+let tables: Record<string, { data: unknown; error: unknown }>
+const chain = (t: string): Record<string, unknown> => {
+  const c: Record<string, unknown> = {}
+  for (const m of ['select', 'eq', 'update']) c[m] = (...a: unknown[]) => { if (m === 'update') updates.push(a[0]); return c }
+  c.single = async () => tables[t]
+  c.then = (res: (v: unknown) => unknown) => Promise.resolve(tables[t]).then(res)
+  return c
+}
+vi.mock('@/lib/auth', () => ({ getMember: () => getMember() }))
+vi.mock('@/lib/midtrans', () => ({ snapCreate: (...a: unknown[]) => snapCreate(...a) }))
+vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a), from: (t: string) => chain(t) } }))
+vi.mock('@/lib/supabase/server', () => ({
+  supabaseServer: async () => ({ from: (t: string) => chain('cat:' + t) }),
+}))
+
+import { placeOrder, priceBagAction } from '@/app/(site)/checkout/actions'
+
+const member = { userId: 'u1', code: 'c', name: 'Ann', email: null, phone: '+6281234567890', birthday: null }
+const line = { key: 'k', productId: 2002, qty: 1, options: [], note: '', free: false, seenUnitPrice: 42000 }
+const input = { outlet: 'gmp', lines: [line], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway',
+  idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-16T03:00:00Z'))
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://ee.test'
+  getMember.mockReset().mockResolvedValue({ kind: 'member', member })
+  snapCreate.mockReset().mockResolvedValue({ token: 'tok', redirectUrl: 'https://pay/x' })
+  rpc.mockReset().mockImplementation(async (fn: string) =>
+    fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'EE-GMP-1216-001', status: 'awaiting_payment' }, error: null })
+  updates.length = 0
+  tables = {
+    'cat:outlets': { data: { id: 'gmp', name: 'GMP', open_time: '08:00', close_time: '22:00', slot_minutes: 15, lead_minutes: 20 }, error: null },
+    'cat:outlet_products': { data: [{ price: 42000, available: true, ingredient_cost: null,
+      product: { id: 2002, name: 'Americano', kind: 'drink', archived: false, drink_profile: null, option_groups: [] } }], error: null },
+    'cat:settings': { data: { earn_rate: 10000, points_divisor: 300, service_fee: 0, tiers: [], stamp_goal: 10 }, error: null },
+    'cat:campaigns': { data: [], error: null },
+    payments: { data: { id: 'pay1', redirect_url: null }, error: null },
+  }
+})
+
+test('non-member -> login, nothing read', async () => {
+  getMember.mockResolvedValue({ kind: 'anon' })
+  expect(await placeOrder(input)).toEqual({ ok: false, error: 'login' })
+  expect(rpc).not.toHaveBeenCalled()
+})
+test('schema failure -> bad_request', async () => {
+  expect(await placeOrder({ ...input, lines: [] })).toEqual({ ok: false, error: 'bad_request' })
+})
+test('create_order error code is passed through', async () => {
+  rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: null, error: { message: 'insufficient_points' } })
+  expect(await placeOrder(input)).toEqual({ ok: false, error: 'insufficient_points' })
+})
+test('gateway: snapCreate with finishUrl, payment row updated, redirectUrl returned', async () => {
+  expect(await placeOrder(input)).toEqual({ ok: true, ref: 'EE-GMP-1216-001', redirectUrl: 'https://pay/x' })
+  expect(snapCreate).toHaveBeenCalledWith(expect.objectContaining({ paymentId: 'pay1', amount: 42000, finishUrl: 'https://ee.test/orders/EE-GMP-1216-001' }))
+  expect(updates).toEqual([{ snap_token: 'tok', redirect_url: 'https://pay/x' }])
+  expect(rpc).toHaveBeenCalledWith('create_order', { p: expect.objectContaining({ total: 42000, member_id: 'u1', pickup_phone: '+6281234567890' }) })
+})
+test('counter: no snapCreate', async () => {
+  rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'R', status: 'received' }, error: null })
+  expect(await placeOrder({ ...input, payment: 'counter' })).toEqual({ ok: true, ref: 'R' })
+  expect(snapCreate).not.toHaveBeenCalled()
+})
+test('snapCreate throws -> payment_unavailable', async () => {
+  snapCreate.mockRejectedValue(new Error('midtrans snap 500'))
+  expect(await placeOrder(input)).toEqual({ ok: false, error: 'payment_unavailable' })
+})
+test('client price is never trusted: stale seenUnitPrice -> changed, no order', async () => {
+  const r = await placeOrder({ ...input, lines: [{ ...line, seenUnitPrice: 1 }] })
+  expect(r).toMatchObject({ ok: false, error: 'changed', notices: [{ kind: 'price_changed', to: 42000 }] })
+  expect(rpc).not.toHaveBeenCalledWith('create_order', expect.anything())
+})
+test('priceBagAction prices and reports points, writes nothing', async () => {
+  expect(await priceBagAction({ outlet: 'gmp', lines: [{ ...line, qty: 2, seenUnitPrice: 42000 }] })).toMatchObject({ subtotal: 84000, total: 84000, pointsEarned: 8 })
+  expect(rpc).not.toHaveBeenCalled()
+})
