@@ -1,0 +1,56 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+
+const rpc = vi.fn()
+const signOut = vi.fn()
+let user: { id: string; phone?: string } | null
+let row: Record<string, unknown> | null
+const sb = {
+  auth: {
+    getUser: async () => ({ data: { user } }),
+    signInWithPassword: async () => ({ data: { user }, error: null }),
+    signOut,
+  },
+  from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row }) }) }) }),
+}
+vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => sb }))
+vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) } }))
+vi.mock('next/navigation', () => ({
+  redirect: (u: string) => { throw new Error('redirect:' + u) },
+  notFound: vi.fn(),
+}))
+
+import { profileAction } from '@/app/(site)/join/profile/actions'
+import { staffLoginAction } from '@/app/(staff)/staff/login/actions'
+
+const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.append(k, v); return f }
+
+beforeEach(() => { rpc.mockReset(); signOut.mockReset(); row = null })
+
+test('profile: no phone on the session -> error, ensure_member not called', async () => {
+  user = { id: 'u1' }
+  const r = await profileAction({}, fd({ name: 'Ann', email: '', birthday: '', consent: 'on' }))
+  expect(r.error).toBeTruthy()
+  expect(rpc).not.toHaveBeenCalled()
+})
+
+test('profile: phone present -> ensure_member called with session phone', async () => {
+  user = { id: 'u1', phone: '6281200000001' }
+  rpc.mockResolvedValue({ error: null })
+  await expect(profileAction({}, fd({ name: 'Ann', email: '', birthday: '', consent: 'on', next: '/x' }))).rejects.toThrow('redirect:/x')
+  expect(rpc).toHaveBeenCalledWith('ensure_member', expect.objectContaining({ p_user: 'u1', p_phone: '+6281200000001' }))
+})
+
+test('staff login: non-staff account is signed out with an error', async () => {
+  user = { id: 'u2' }
+  row = null
+  const r = await staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))
+  expect(r).toEqual({ error: 'Not a staff account' })
+  expect(signOut).toHaveBeenCalled()
+})
+
+test('staff login: active staff redirects to orders', async () => {
+  user = { id: 'u3' }
+  row = { active: true }
+  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow('redirect:/staff/orders')
+  expect(signOut).not.toHaveBeenCalled()
+})

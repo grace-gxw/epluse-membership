@@ -18,6 +18,7 @@ export async function profileAction(_: { error?: string }, form: FormData): Prom
   const g = await getMember()
   if (g.kind === 'anon') redirect('/join')
   if (g.kind === 'needs_profile') {
+    if (!g.phone) return { error: 'This account has no phone number. Sign in with your phone.' }
     const { error } = await supabaseAdmin.rpc('ensure_member', {
       p_user: g.userId,
       p_phone: g.phone,
