@@ -319,11 +319,11 @@
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       "twilio": {
-        "enabled": false,
-        "account_sid": "",
-        "message_service_sid": "",
-        // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
+        // Local dev only: dummy values so test_otp works. Production SMS is configured in the dashboard.
+        "enabled": true,
+        "account_sid": "ACdummydummydummydummydummydummydu",
+        "message_service_sid": "MGdummydummydummydummydummydummydu",
+        "auth_token": "dummy"
       }
     },
 
