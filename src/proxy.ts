@@ -2,6 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(req: NextRequest) {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) { // file mode (see lib/file-data.ts): no session to refresh
+    const p = req.nextUrl.pathname
+    return p.startsWith('/staff') && p !== '/staff/login' ? NextResponse.redirect(new URL('/staff/login', req.url)) : NextResponse.next()
+  }
   let res = NextResponse.next({ request: req })
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {

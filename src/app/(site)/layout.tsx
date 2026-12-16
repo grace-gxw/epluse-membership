@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { getMember } from '@/lib/auth'
+import { fileMode, fileOutlets } from '@/lib/file-data'
 import { supabaseServer } from '@/lib/supabase/server'
 import { BagBar } from '@/components/site/BagBar'
 import { Cursor } from '@/components/site/Cursor'
@@ -27,6 +28,7 @@ async function firstName(): Promise<string | null> {
 }
 
 async function outletNames(): Promise<OutletName[]> {
+  if (fileMode) return fileOutlets().map(({ id, name, short_name }) => ({ id, name, short_name }))
   try {
     const sb = await supabaseServer()
     const { data, error } = await sb.from('outlets').select('id,name,short_name').order('sort')

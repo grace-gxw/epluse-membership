@@ -1,4 +1,5 @@
 const messages: Record<string, string> = {
+  ordering_unavailable: 'Ordering opens soon.',
   login: 'Please sign in to place an order.',
   bad_request: 'Something is wrong with your order. Check it and try again.',
   closed: 'This outlet is closed right now.',

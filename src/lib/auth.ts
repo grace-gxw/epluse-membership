@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { fileMode } from '@/lib/file-data'
 import { normalizePhone } from '@/lib/phone'
 import { supabaseServer } from '@/lib/supabase/server'
 
@@ -25,6 +26,7 @@ export function canUseOutlet(s: Staff, outlet: string): boolean {
 }
 
 export async function getMember(): Promise<Gate> {
+  if (fileMode) return { kind: 'anon' }
   const sb = await supabaseServer()
   const { data: { user } } = await sb.auth.getUser()
   if (!user) return { kind: 'anon' }
@@ -44,6 +46,7 @@ export async function requireMember(next: string): Promise<Member> {
 }
 
 export async function requireStaff(o: { admin?: boolean; outlet?: string } = {}): Promise<Staff> {
+  if (fileMode) redirect('/staff/login')
   const sb = await supabaseServer()
   const { data: { user } } = await sb.auth.getUser()
   if (!user) redirect('/staff/login')

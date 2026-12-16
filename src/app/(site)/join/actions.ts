@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { getMember, safeNext } from '@/lib/auth'
+import { fileMode } from '@/lib/file-data'
 import { normalizePhone } from '@/lib/phone'
 import { supabaseServer } from '@/lib/supabase/server'
 
@@ -10,6 +11,7 @@ export type JoinState = { step: 'phone' | 'code'; phone?: string; error?: string
 const code = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code')
 
 export async function joinAction(_: JoinState, form: FormData): Promise<JoinState> {
+  if (fileMode) return { step: 'phone', error: 'Sign-in opens soon.' }
   const sb = await supabaseServer()
   const next = safeNext(String(form.get('next') ?? ''))
   if (form.get('step') === 'phone') {

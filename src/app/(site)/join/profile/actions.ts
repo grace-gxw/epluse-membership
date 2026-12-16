@@ -1,6 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
+import { fileMode } from '@/lib/file-data'
 import { getMember, safeNext } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
@@ -12,6 +13,7 @@ const schema = z.object({
 })
 
 export async function profileAction(_: { error?: string }, form: FormData): Promise<{ error?: string }> {
+  if (fileMode) return { error: 'Sign-in opens soon.' }
   const p = schema.safeParse(Object.fromEntries(form))
   if (!p.success) return { error: p.error.issues[0].message }
   // User id and phone come from the verified session, never from the form.

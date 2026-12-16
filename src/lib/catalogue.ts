@@ -1,4 +1,5 @@
 import 'server-only'
+import { fileMode, fileOutletProducts, fileOutlets, fileProducts, fileSettings } from './file-data'
 import { drinkGroups, type DrinkProfile, type OptionGroup } from './options'
 import type { CatalogueItem } from './pricing'
 import { OptionGroupsSchema } from './schemas'
@@ -12,7 +13,37 @@ type Row = { price: number; available: boolean; ingredient_cost: number | null
   product: { id: number; name: string; kind: string; archived: boolean; drink_profile: DrinkProfile | null; option_groups: unknown } }
 type Campaign = { outlet_id: string | null; product_id: number; value: number; starts_at: string | null; ends_at: string | null }
 
+function loadFromFile(outlet: string): OutletCatalogue {
+  const od = fileOutlets().find((o) => o.id === outlet)
+  if (!od) throw new Error('unknown outlet')
+  const byId = new Map(fileProducts().map((p) => [p.id, p]))
+  const rows: Row[] = fileOutletProducts(outlet).map((r) => ({ price: r.price, available: r.available, ingredient_cost: r.ingredient_cost, product: byId.get(r.product_id)! }))
+  const sd = fileSettings()
+  return {
+    outlet: { id: od.id, name: od.name, openTime: od.open_time, closeTime: od.close_time, slotMinutes: od.slot_minutes, leadMinutes: od.lead_minutes },
+    ...buildMaps(rows, new Map()),
+    settings: { earnRate: sd.earn_rate, pointsDivisor: sd.points_divisor, serviceFee: sd.service_fee, tiers: sd.tiers, stampGoal: sd.stamp_goal },
+  }
+}
+
+function buildMaps(rows: Row[], discount: Map<number, number>) {
+  const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')?.price ?? 0
+  const items = new Map<number, CatalogueItem>()
+  const groups = new Map<number, OptionGroup[]>()
+  for (const r of rows) {
+    const id = r.product.id
+    items.set(id, { id, name: r.product.name, price: r.price, available: r.available, archived: r.product.archived,
+      orderable: r.product.kind !== 'display', ingredientCost: r.ingredient_cost, memberDiscount: discount.get(id) ?? 0 })
+    const drink = r.product.kind === 'drink' && r.product.drink_profile ? drinkGroups(r.product.drink_profile, oat) : []
+    const names = new Set(drink.map((g) => g.name))
+    const staff = OptionGroupsSchema.safeParse(r.product.option_groups ?? [])
+    groups.set(id, [...drink, ...(staff.success ? staff.data.filter((g) => !names.has(g.name)) : [])])
+  }
+  return { items, groups }
+}
+
 export async function loadOutletCatalogue(outlet: string, isMember: boolean): Promise<OutletCatalogue> {
+  if (fileMode) return loadFromFile(outlet)
   const sb = await supabaseServer()
   const [o, p, s, c] = await Promise.all([
     sb.from('outlets').select('id, name, open_time, close_time, slot_minutes, lead_minutes').eq('id', outlet).single(),
@@ -34,18 +65,7 @@ export async function loadOutletCatalogue(outlet: string, isMember: boolean): Pr
   }
 
   const rows = (p.data ?? []) as unknown as Row[]
-  const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')?.price ?? 0
-  const items = new Map<number, CatalogueItem>()
-  const groups = new Map<number, OptionGroup[]>()
-  for (const r of rows) {
-    const id = r.product.id
-    items.set(id, { id, name: r.product.name, price: r.price, available: r.available, archived: r.product.archived,
-      orderable: r.product.kind !== 'display', ingredientCost: r.ingredient_cost, memberDiscount: discount.get(id) ?? 0 })
-    const drink = r.product.kind === 'drink' && r.product.drink_profile ? drinkGroups(r.product.drink_profile, oat) : []
-    const names = new Set(drink.map((g) => g.name))
-    const staff = OptionGroupsSchema.safeParse(r.product.option_groups ?? [])
-    groups.set(id, [...drink, ...(staff.success ? staff.data.filter((g) => !names.has(g.name)) : [])])
-  }
+  const { items, groups } = buildMaps(rows, discount)
 
   const od = o.data!, sd = s.data!
   return {

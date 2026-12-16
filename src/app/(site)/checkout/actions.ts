@@ -1,5 +1,6 @@
 'use server'
 import { z } from 'zod'
+import { fileMode } from '@/lib/file-data'
 import { getMember } from '@/lib/auth'
 import { loadOutletCatalogue } from '@/lib/catalogue'
 import { snapCreate } from '@/lib/midtrans'
@@ -23,6 +24,7 @@ export async function priceBagAction(i: { outlet: string; lines: z.infer<typeof 
 type Result = { ok: true; ref: string; redirectUrl?: string } | { ok: false; error: string; notices?: Notice[] }
 
 export async function placeOrder(input: unknown): Promise<Result> {
+  if (fileMode) return { ok: false, error: 'ordering_unavailable' }
   const gate = await getMember()
   if (gate.kind !== 'member') return { ok: false, error: 'login' }
   const parsed = PlaceOrderSchema.safeParse(input)

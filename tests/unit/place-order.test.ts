@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
+vi.hoisted(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321' }) // these tests cover database mode
 
 const getMember = vi.fn(), snapCreate = vi.fn(), rpc = vi.fn()
 const updates: unknown[] = []

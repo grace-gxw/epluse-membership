@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+vi.hoisted(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321' }) // these tests cover database mode
 
 vi.mock('next/headers', () => ({ cookies: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn(), notFound: vi.fn() }))
