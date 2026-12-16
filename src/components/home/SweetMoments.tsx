@@ -5,17 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { CAKE_STACK, DAY_PHOTOS, ROOM } from '@/content/home'
 import { useBag } from '@/lib/bag'
-import { itemHref, type HomeData, type SweetRow } from '@/lib/home-data'
+import { itemHref, viewFor, type HomeData, type SweetRow } from '@/lib/home-data'
 import { useReducedMotion } from '@/lib/motion'
 
 const d = (n: number) => ({ '--d': n }) as React.CSSProperties
 const focus = ({ focus: [x, y, z] }: SweetRow) => ({ objectPosition: `${x}% ${y}%`, transformOrigin: `${x}% ${y}%`, '--z': z }) as React.CSSProperties
 
-export function SweetMoments({ tabs, signature, defaultOutlet }: { tabs: HomeData['tabs']; signature: SweetRow[]; defaultOutlet: string }) {
+export function SweetMoments({ home, defaultOutlet }: { home: Pick<HomeData, 'byOutlet'>; defaultOutlet: string }) {
   const router = useRouter()
   const reduced = useReducedMotion()
   const [bag] = useBag()
-  const outlet = bag.outlet ?? defaultOutlet
+  const { id: outlet, view: { tabs, signature } } = viewFor(home, bag.outlet, defaultOutlet)
   const [key, setKey] = useState(tabs[0].key)
   const rows = tabs.find((t) => t.key === key)!.rows
   const [on, setOn] = useState<number | undefined>(rows[0]?.id) // the row being pointed at

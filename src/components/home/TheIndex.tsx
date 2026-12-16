@@ -3,15 +3,19 @@
 import Link from 'next/link'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useBag } from '@/lib/bag'
-import { itemHref, type HomeData } from '@/lib/home-data'
+import { itemHref, viewFor, type HomeData } from '@/lib/home-data'
+import { useReducedMotion } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import { Chapter } from './Chapter'
 
 const d = (n: number) => ({ '--d': n }) as React.CSSProperties
 
 /** The whole menu as one line of type per category. On a mouse, pointing at an item shows its photograph beside the cursor. */
-export function TheIndex({ index, outlets }: { index: HomeData['index']; outlets: number }) {
+export function TheIndex({ home, defaultOutlet }: { home: Pick<HomeData, 'byOutlet' | 'outlets'>; defaultOutlet: string }) {
   const [bag] = useBag()
+  const reduced = useReducedMotion()
+  const { index } = viewFor(home, bag.outlet, defaultOutlet).view
+  const outlets = home.outlets.length
   const [pv, setPv] = useState<{ src: string; cat: string } | null>(null) // the last photograph shown, kept while the card fades out
   const [on, setOn] = useState(false)
   const [hv, setHv] = useState(false)
@@ -38,7 +42,7 @@ export function TheIndex({ index, outlets }: { index: HomeData['index']; outlets
   }, [])
 
   const over = (e: React.MouseEvent, img: string | null, cat: string) => {
-    if (matchMedia('(hover:none)').matches) return
+    if (reduced || matchMedia('(hover:none)').matches) return // no card that chases the pointer under reduced motion
     setHv(true)
     if (img) setPv({ src: img, cat })
     setOn(!!img)

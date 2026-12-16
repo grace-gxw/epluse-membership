@@ -31,10 +31,10 @@ async function balanceOf(userId: string): Promise<Balance> {
 
 export default async function Home() {
   const outlets = await loadOutlets()
-  const [categories, products, prices, settings, gate] = await Promise.all([
-    loadCategories(), loadProducts(), loadOutletPrices(outlets[0]?.id ?? 'gmp'), loadSiteSettings(), getMember(),
+  const [categories, products, priceSets, settings, gate] = await Promise.all([
+    loadCategories(), loadProducts(), Promise.all(outlets.map((o) => loadOutletPrices(o.id))), loadSiteSettings(), getMember(),
   ])
-  const home = buildHome({ outlets, categories, products, prices })
+  const home = buildHome({ outlets, categories, products, prices: priceSets.flat() })
   const m = gate.kind === 'member' ? gate.member : null
   const bal = m ? await balanceOf(m.userId) : null
   const tier = bal ? tierFor(bal.lifetime, settings.tiers).name : ''
@@ -44,12 +44,12 @@ export default async function Home() {
       {m && bal && <MemberBar greeting={greeting(new Date())} first={m.name.split(' ')[0]} tier={tier} balance={bal.balance} stamps={bal.stamps} goal={settings.stampGoal} />}
       <Hero member={!!m} welcomePoints={settings.welcomePoints} />
       <RunningBand />
-      <SweetMoments tabs={home.tabs} signature={home.signature} defaultOutlet={outlets[0]?.id ?? 'gmp'} />
+      <SweetMoments home={home} defaultOutlet={outlets[0]?.id ?? 'gmp'} />
       <OutletPicker outlets={home.outlets} />
       <DayAtEE />
       <StampTeaser goal={settings.stampGoal} stamps={bal ? bal.stamps : null} />
       <Perks settings={settings} photos={home.photos.perk} member={bal ? { tier, lifetime: bal.lifetime } : null} />
-      <TheIndex index={home.index} outlets={home.outlets.length} />
+      <TheIndex home={home} defaultOutlet={outlets[0]?.id ?? 'gmp'} />
       <Invitation photo={home.photos.invite} welcomePoints={settings.welcomePoints} member={!!m} />
     </>
   )
