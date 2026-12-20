@@ -1,0 +1,3 @@
+# Keep the copied prototype design out of GitHub's language stats.
+prototype/** linguist-vendored
+src/styles/prototype/** linguist-vendored
