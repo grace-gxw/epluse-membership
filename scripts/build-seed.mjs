@@ -21,6 +21,9 @@ export function buildSeedSql(c) {
     `(${p.id}, ${q(p.name)}, ${catId.get(p.category)}, ${q(p.kind)}, ${lit(p.description)}, ${lit(p.image)}, ${jsonb(p.drink)}, ${q(JSON.stringify(p.options))}::jsonb, ${p.pair ?? 'null'})`).join(',\n') + ';')
   out.push('insert into public.outlet_products (outlet_id, product_id, price, available, ingredient_cost) values')
   out.push(c.outlets.flatMap((o) => orderable.map((p) => `(${q(o.id)}, ${p.id}, ${p.price}, true, null)`)).join(',\n') + ';')
+  out.push('insert into public.promos (id, name, title, type, value, buy_qty, get_qty, product_ids, starts_on, ends_on, banner_path, show_in_app, show_on_web) values')
+  out.push(c.promos.map((p) => `(${p.id}, ${q(p.name)}, ${q(p.title)}, ${q(p.type)}, ${p.value ?? 'null'}, ${p.buy ?? 'null'}, ${p.get ?? 'null'}, '{${p.products}}', ${q(p.from)}, ${q(p.to)}, ${q(p.banner)}, true, true)`).join(',\n') + ';')
+  out.push("select setval(pg_get_serial_sequence('public.promos','id'), (select max(id) from public.promos));")
   out.push("select setval(pg_get_serial_sequence('public.products','id'), (select max(id) from public.products));")
   out.push("select setval(pg_get_serial_sequence('public.categories','id'), (select max(id) from public.categories));")
   return out.join('\n') + '\n'

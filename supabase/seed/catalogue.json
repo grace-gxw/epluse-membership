@@ -1,4 +1,9 @@
 {
+"promos": [
+{"id":1,"name":"Diskon 20% semua menu","title":"Merry Christmas: 20% discount","type":"percent","value":20,"buy":null,"get":null,"products":[],"from":"2026-12-23","to":"2027-01-10","banner":"/assets/promo/promo-christmas.webp"},
+{"id":2,"name":"Matcha Series: beli 2 gratis 1","title":"Matcha Series: Buy 2 Get 1","type":"buy_x_get_y","value":null,"buy":2,"get":1,"products":[2017,2018,2102],"from":"2026-12-23","to":"2026-12-31","banner":"/assets/promo/promo-matcha.webp"},
+{"id":3,"name":"Taro Series: cup kedua 50%","title":"Taro Series: 2nd cup 50% off","type":"second_cup","value":50,"buy":null,"get":null,"products":[2103,2015],"from":"2027-01-01","to":"2027-01-10","banner":"/assets/promo/promo-new-year.webp"}
+],
 "outlets": [
 {"id":"gmp","name":"E+E GMP","short":"Gajah Mada Plaza","city":"Jakarta","sort":1},
 {"id":"tri","name":"E+E Trisakti","short":"Trisakti","city":"Jakarta","sort":2},

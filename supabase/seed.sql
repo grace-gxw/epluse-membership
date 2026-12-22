@@ -305,5 +305,10 @@ insert into public.outlet_products (outlet_id, product_id, price, available, ing
 ('feb', 2102, 48000, true, null),
 ('feb', 2103, 48000, true, null),
 ('feb', 2104, 48000, true, null);
+insert into public.promos (id, name, title, type, value, buy_qty, get_qty, product_ids, starts_on, ends_on, banner_path, show_in_app, show_on_web) values
+(1, 'Diskon 20% semua menu', 'Merry Christmas: 20% discount', 'percent', 20, null, null, '{}', '2026-12-23', '2027-01-10', '/assets/promo/promo-christmas.webp', true, true),
+(2, 'Matcha Series: beli 2 gratis 1', 'Matcha Series: Buy 2 Get 1', 'buy_x_get_y', null, 2, 1, '{2017,2018,2102}', '2026-12-23', '2026-12-31', '/assets/promo/promo-matcha.webp', true, true),
+(3, 'Taro Series: cup kedua 50%', 'Taro Series: 2nd cup 50% off', 'second_cup', 50, null, null, '{2103,2015}', '2027-01-01', '2027-01-10', '/assets/promo/promo-new-year.webp', true, true);
+select setval(pg_get_serial_sequence('public.promos','id'), (select max(id) from public.promos));
 select setval(pg_get_serial_sequence('public.products','id'), (select max(id) from public.products));
 select setval(pg_get_serial_sequence('public.categories','id'), (select max(id) from public.categories));
