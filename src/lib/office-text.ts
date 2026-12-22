@@ -1,6 +1,7 @@
 import { rp } from './money'
 import type { DeskEntry } from './office-data'
 import type { Order, OrderStatus } from './orders'
+import type { PromoRow, PromoType } from './promos'
 
 // What the back office says, in Indonesian. No server code in here, so the client may use it too.
 
@@ -76,6 +77,13 @@ export function cancelText(o: Pick<Order, 'pickupName' | 'total' | 'pointsUsed' 
   return `${o.pickupName} ${o.paymentStatus === 'paid' ? `sudah membayar ${rp(o.total)}. Pesanan ini diteruskan ke manajemen untuk refund.` : 'belum membayar, jadi tidak perlu refund.'} ${back}`.trim()
 }
 
+export function refundText(o: Pick<Order, 'pickupName' | 'total' | 'payment' | 'outlet' | 'pointsEarned' | 'pointsUsed'>): string {
+  const money = !o.total ? 'Pesanan ini dibayar dengan poin, jadi tidak ada uang yang dikembalikan.'
+    : o.payment === 'gateway' ? `Kembalikan ${rp(o.total)} lewat dashboard Midtrans dulu.` : `Kembalikan ${rp(o.total)} ke ${o.pickupName} di kasir ${o.outlet.name} dulu.`
+  const points = [o.pointsEarned > 0 && `${o.pointsEarned} poin dari pesanan ini ditarik`, o.pointsUsed > 0 && `${o.pointsUsed} poin yang dipakai kembali ke ${o.pickupName}`].filter(Boolean).join(', dan ')
+  return points ? `${money} Setelah ditandai, ${points}.` : money
+}
+
 // ---- stamp desk ----
 
 const LEDGER: Record<string, string> = {
@@ -85,4 +93,47 @@ const LEDGER: Record<string, string> = {
 export function ledgerText(e: DeskEntry): { what: string; change: string } {
   const n = 'qty' in e ? (e.kind === 'redeem' ? -e.qty : e.qty) : e.points
   return { what: e.kind === 'receipt_earn' && 'receiptNo' in e ? `Struk ${e.receiptNo}` : LEDGER[e.kind] ?? e.kind, change: `${n < 0 ? '−' : '+'}${Math.abs(n)} ${'qty' in e ? 'stamp' : 'poin'}` }
+}
+
+// ---- promos ----
+
+export const PROMO_NAMES: Record<PromoType, string> = { percent: 'Diskon persen', buy_x_get_y: 'Beli X gratis Y', second_cup: 'Cup kedua diskon', member_price: 'Harga khusus member' }
+const listed = new Intl.ListFormat('id')
+export const listText = (l: string[]): string => listed.format(l)
+
+export function promoRule(p: Pick<PromoRow, 'type' | 'value' | 'buy_qty' | 'get_qty' | 'product_ids'>, names: Map<number, string>): string {
+  const own = p.product_ids.map((id) => names.get(id) ?? 'item yang sudah dihapus'), few = own.length > 4 ? [...own.slice(0, 3), `${own.length - 3} item lain`] : own
+  const what = own.length ? listText(few) : 'semua menu'
+  switch (p.type) {
+    case 'percent': return `Diskon ${p.value ?? 0}% untuk ${what}.`
+    case 'buy_x_get_y': return `Beli ${p.buy_qty ?? 0} gratis ${p.get_qty ?? 0} untuk ${what}. Yang gratis adalah yang termurah.`
+    case 'second_cup': return `Cup kedua diskon ${p.value ?? 0}% untuk ${what}. Berlaku pada yang termurah.`
+    case 'member_price': return `Potongan ${rp(p.value ?? 0)} per item untuk member: ${what}.`
+  }
+}
+export function promoState(p: Pick<PromoRow, 'active' | 'starts_on' | 'ends_on'>, today: string): Tag {
+  return !p.active ? { text: 'Dijeda', tone: '' } : today < p.starts_on ? { text: 'Terjadwal', tone: '' } : today > p.ends_on ? { text: 'Selesai', tone: '' } : { text: 'Berjalan', tone: 'ok' }
+}
+/** The other promos that can fit the same order at the same time. */
+export const promoClash = (p: Pick<PromoRow, 'id' | 'starts_on' | 'ends_on' | 'outlet_id' | 'product_ids'>, all: PromoRow[]): PromoRow[] =>
+  all.filter((o) => o.id !== p.id && o.active && o.starts_on <= p.ends_on && p.starts_on <= o.ends_on && (!o.outlet_id || !p.outlet_id || o.outlet_id === p.outlet_id)
+    && (!o.product_ids.length || !p.product_ids.length || o.product_ids.some((id) => p.product_ids.includes(id))))
+
+// ---- reports ----
+
+export const numId = (n: number, digits = 0): string => n.toLocaleString('id-ID', { maximumFractionDigits: digits })
+/** Rp950.000, Rp1,2 jt, Rp45 jt, Rp2,5 M */
+export const shortRp = (n: number): string => (n >= 1e9 ? `Rp${numId(n / 1e9, 1)} M` : n >= 1e6 ? `Rp${numId(n / 1e6, n >= 1e8 ? 0 : 1)} jt` : rp(n))
+
+/** Round steps for the axis, at most five of them. */
+export function chartScale(max: number): { step: number; top: number } {
+  let step = 50_000
+  for (let i = 0; max / step > 5; i++) step *= i % 3 === 2 ? 2.5 : 2 // 50, 100, 200, 500 thousand, 1, 2, 5 million
+  return { step, top: Math.max(1, Math.ceil(max / step)) * step }
+}
+type Day = { day: string; orders: number; revenue: number }
+export function perMonth(days: Day[]): Day[] {
+  const m = new Map<string, Day>()
+  for (const d of days) { const day = d.day.slice(0, 8) + '01', x = m.get(day) ?? { day, orders: 0, revenue: 0 }; m.set(day, { day, orders: x.orders + d.orders, revenue: x.revenue + d.revenue }) }
+  return [...m.values()]
 }

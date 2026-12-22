@@ -2,6 +2,7 @@ import 'server-only'
 import { requireStaff } from './auth'
 import { loadBalances, type StampEntry } from './member-data'
 import { ORDER_COLUMNS, toOrder, type Order, type OrderRow } from './orders'
+import type { DrinkProfile, OptionGroup } from './options'
 import { pointsPrice } from './pricing'
 import type { PromoRow } from './promos'
 import { jakartaDate } from './slots'
@@ -95,21 +96,26 @@ export async function loadDeskRules(): Promise<DeskRules> {
 
 // ---- catalogue ----
 
+export type CatalogueItem = {
+  id: number; name: string; categoryId: number; kind: 'drink' | 'food' | 'display'; description: string | null; image: string | null; photoChecked: boolean; sku: string | null; prepMinutes: number | null
+  drinkProfile: DrinkProfile | null; options: OptionGroup[]; pairId: number | null; archived: boolean; price: number | null; available: boolean; cost: number | null; points: number | null
+}
+export type CatalogueData = { products: CatalogueItem[]; categories: { id: number; name: string; items: number }[]; divisor: number }
 /** Management: every item, archived ones included, with its price, stock and ingredient cost at one outlet. */
-export async function loadCatalogue(outlet: string) {
+export async function loadCatalogue(outlet: string): Promise<CatalogueData> {
   await requireStaff({ admin: true })
   const [products, here, categories, s] = await Promise.all([
     supabaseAdmin.from('products').select('id, name, category_id, kind, description, image_path, photo_checked, sku, prep_minutes, drink_profile, option_groups, pair_product_id, archived').order('id'),
     supabaseAdmin.from('outlet_products').select('product_id, price, available, ingredient_cost').eq('outlet_id', outlet),
-    supabaseAdmin.from('categories').select('id, name, sort, hidden').order('sort').order('id'),
+    supabaseAdmin.from('categories').select('id, name').order('sort').order('id'),
     supabaseAdmin.from('settings').select('points_divisor').single()])
   const at = new Map(ok(here).map((r) => [r.product_id, r])), divisor = ok(s).points_divisor
-  const list = ok(products).map((p) => {
+  const list = ok(products).map((p): CatalogueItem => {
     const r = at.get(p.id), cost = r?.ingredient_cost || null
-    return { id: p.id, name: p.name, categoryId: p.category_id, kind: p.kind, description: p.description, image: p.image_path, photoChecked: p.photo_checked, sku: p.sku, prepMinutes: p.prep_minutes,
-      drinkProfile: p.drink_profile, options: p.option_groups, pairId: p.pair_product_id, archived: p.archived, price: r?.price ?? null, available: r?.available ?? false, cost, points: pointsPrice(cost, divisor) }
+    return { id: p.id, name: p.name, categoryId: p.category_id, kind: p.kind as CatalogueItem['kind'], description: p.description, image: p.image_path, photoChecked: p.photo_checked, sku: p.sku, prepMinutes: p.prep_minutes,
+      drinkProfile: p.drink_profile as DrinkProfile | null, options: p.option_groups as OptionGroup[], pairId: p.pair_product_id, archived: p.archived, price: r?.price ?? null, available: r?.available ?? false, cost, points: pointsPrice(cost, divisor) }
   })
-  return { products: list, categories: ok(categories).map((c) => ({ ...c, items: list.filter((p) => p.categoryId === c.id).length })) }
+  return { products: list, categories: ok(categories).map((c) => ({ ...c, items: list.filter((p) => p.categoryId === c.id).length })), divisor }
 }
 
 /** The price history and sales of one item at one outlet. */

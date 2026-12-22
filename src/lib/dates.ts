@@ -17,3 +17,5 @@ export const shortDayId = part('id-ID', { day: 'numeric', month: 'short' })
 export const longDayId = part('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
 /** 14.05 */
 export const clockId = part('id-ID', { hour: '2-digit', minute: '2-digit' })
+/** Desember 2026 */
+export const monthId = part('id-ID', { month: 'long', year: 'numeric' })

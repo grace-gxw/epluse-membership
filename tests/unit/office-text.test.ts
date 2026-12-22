@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { agoText, cancelText, digits, grouped, ledgerText, officeError, orderTag, paidTag, phoneText } from '@/lib/office-text'
+import { agoText, cancelText, digits, grouped, ledgerText, officeError, orderTag, paidTag, phoneText, refundText } from '@/lib/office-text'
 import type { DeskEntry } from '@/lib/office-data'
 
 const NOW = '2026-12-23T07:00:00.000Z'
@@ -54,4 +54,11 @@ test('phone numbers', () => {
 test('errors are Indonesian, unknown ones too', () => {
   expect(officeError('receipt_used')).toMatch(/struk/i)
   for (const code of ['nope', 'toString', '']) expect(officeError(code)).toBe('Ada gangguan. Coba lagi.')
+})
+
+test('a refund says where the money goes back, and what happens to the points', () => {
+  const o = { pickupName: 'Nadia', total: 84000, payment: 'gateway' as const, outlet: { id: 'gmp', name: 'E+E GMP' }, pointsEarned: 8, pointsUsed: 0 }
+  expect(refundText(o)).toBe('Kembalikan Rp84.000 lewat dashboard Midtrans dulu. Setelah ditandai, 8 poin dari pesanan ini ditarik.')
+  expect(refundText({ ...o, payment: 'counter', pointsEarned: 0 })).toBe('Kembalikan Rp84.000 ke Nadia di kasir E+E GMP dulu.')
+  expect(refundText({ ...o, total: 0, pointsEarned: 0, pointsUsed: 36 })).toBe('Pesanan ini dibayar dengan poin, jadi tidak ada uang yang dikembalikan. Setelah ditandai, 36 poin yang dipakai kembali ke Nadia.')
 })

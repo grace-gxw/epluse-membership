@@ -14,12 +14,31 @@ export function parseOptionsText(text: string): OptionGroup[] {
     const required = head.endsWith('*')
     const name = (required ? head.slice(0, -1) : head).trim()
     const choices = line.slice(i + 1).split(',').map((c) => {
-      const m = c.trim().match(/^(.*?)\s*\+\s*(\d+)$/)
-      return m ? { name: m[1].trim(), price: Number(m[2]) } : { name: c.trim(), price: 0 }
+      const m = c.trim().match(/^(.*?)\s*\+\s*(?:rp\.?\s*)?(\d+(?:\.\d{3})*)$/i)
+      return m ? { name: m[1].trim(), price: Number(m[2].replaceAll('.', '')) } : { name: c.trim(), price: 0 }
     }).filter((c) => c.name)
     if (name && choices.length) groups.push({ name, required, choices })
   }
   return groups
+}
+
+/** The text parseOptionsText reads. */
+export const optionsText = (groups: OptionGroup[]): string =>
+  groups.map((g) => `${g.name}${g.required ? '*' : ''}: ${g.choices.map((c) => c.name + (c.price ? ` +${c.price}` : '')).join(', ')}`).join('\n')
+
+const twice = (names: string[]) => new Set(names.map((n) => n.toLowerCase())).size < names.length
+/** The groups in the text, or the first line that a customer could not order with. `old`: what the item has now; its usual choices stay. */
+export function checkOptionsText(text: string, old: OptionGroup[]): { groups: OptionGroup[] } | { line: number } {
+  const taken = ['Temperature', 'Sweetness', 'Ice', 'Milk'], groups: OptionGroup[] = []
+  for (const [i, line] of text.split('\n').entries()) {
+    if (!line.trim()) continue
+    const [g] = parseOptionsText(line), names = g?.choices.map((c) => c.name) ?? []
+    if (!g || twice(names) || [g.name, ...names].some((n) => n.length > 60 || n.includes('+')) || twice([...taken, g.name])) return { line: i + 1 }
+    taken.push(g.name)
+    const usual = old.find((o) => o.name === g.name)?.default
+    groups.push(usual && names.includes(usual) ? { name: g.name, required: g.required, default: usual, choices: g.choices } : g)
+  }
+  return { groups }
 }
 
 const group = (name: string, def: string, choices: [string, number?][]): OptionGroup =>

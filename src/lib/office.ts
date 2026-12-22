@@ -14,5 +14,5 @@ export async function requireCounter(wanted: string | string[] | undefined) {
 /** For the pages of management. */
 export async function requireManagement() {
   const [staff, all] = await Promise.all([requireStaff({ admin: true }), loadOutlets()])
-  return { staff, outlets: all.map(({ id, name, short_name }) => ({ id, name, short: short_name })) }
+  return { staff, outlets: all.map(({ id, name }) => ({ id, name })) }
 }
