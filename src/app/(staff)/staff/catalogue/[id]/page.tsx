@@ -22,7 +22,7 @@ export default async function ProductHistoryPage({ params, searchParams }: { par
         <h1>{item.name}</h1>
         <OutletSelect outlets={outlets} value={outlet.id} />
         <Link className="btn ln" href={`/staff/catalogue?outlet=${outlet.id}`}>Kembali ke katalog</Link>
-        <p>{item.price === null ? 'Item ini tidak dijual.' : `Harga sekarang ${rp(item.price)}.`} Terjual {numId(units)} di aplikasi, senilai {rp(revenue)}.</p>
+        <p>{item.price === null || item.kind === 'display' ? 'Item ini tidak dijual.' : `Harga sekarang ${rp(item.price)}.`} Terjual {numId(units)} di aplikasi, senilai {rp(revenue)}.</p>
       </div>
       <h2>Riwayat harga</h2>
       <table>

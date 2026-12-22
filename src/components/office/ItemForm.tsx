@@ -64,7 +64,7 @@ export function ItemForm({ item, data, outlet, outlets, onClose }: { item?: Cata
           <div className="two"><label>Harga jual<NumberInput value={f.price} onChange={(price) => set({ price })} /></label><label>Biaya bahan<NumberInput value={f.cost} onChange={(cost) => set({ cost })} /></label></div>
           <p className="rule">{points ? `Bisa ditukar dengan ${points} poin.` : 'Tanpa biaya bahan, item ini tidak bisa ditukar dengan poin.'}</p>
           {item ? <label className="ck"><input type="checkbox" checked={f.all} onChange={(e) => set({ all: e.target.checked })} />Pakai harga dan biaya bahan ini di semua outlet, bukan hanya {outlet.name}</label> : <p className="hint">Item baru langsung ada di semua outlet dengan harga ini.</p>}
-        </> : <p className="hint">Tampil di menu tanpa harga, dan tidak bisa dipesan.</p>}
+        </> : <p className="hint">Tidak masuk daftar menu dan tidak bisa dipesan. Hanya kue dan pastry pilihan yang tampil di halaman depan aplikasi.</p>}
         <label>Deskripsi di aplikasi<textarea rows={3} maxLength={500} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
         {f.kind === 'drink' && (
           <fieldset>

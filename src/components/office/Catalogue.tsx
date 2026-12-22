@@ -66,7 +66,7 @@ export function Catalogue({ data, outlet, outlets }: { data: CatalogueData; outl
               <td className="hide"><input type="checkbox" aria-label={`Pilih ${p.name}`} checked={picked.includes(p.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))} /></td>
               <td><span className="pr"><Thumb src={p.image} /><span>{p.name}{!archive && (!sells(p) ? <><br /><span className="tag">Hanya dipajang</span></> : !p.available && <><br /><span className="tag">Habis</span></>)}</span></span></td>
               <td className="hide">{catName.get(p.categoryId)}</td>
-              <td className="num">{p.price === null ? '' : rp(p.price)}</td>
+              <td className="num">{sells(p) && p.price !== null && rp(p.price)}</td>
               <td className="num hide">{sells(p) && (p.points ?? <span className="mut">Belum diisi</span>)}</td>
               <td className="av">{!archive && sells(p) && <Switch on={p.available} label={`${p.name} tersedia`} onChange={(on) => { if (!busy) act(() => setAvailability(outlet.id, [p.id], on)) }} />}</td>
               <td className="num">{archive
