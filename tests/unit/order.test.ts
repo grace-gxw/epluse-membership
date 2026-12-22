@@ -13,13 +13,13 @@ const cat: OutletCatalogue = {
   outlet: { id: 'gmp', name: 'GMP', openTime: '08:00', closeTime: '22:00', slotMinutes: 15, leadMinutes: 20 },
   items: new Map([item(2003, 'Latte', 42000, { memberDiscount: 5000, ingredientCost: 13500 }), item(2002, 'Americano', 42000), item(54, 'Tiramisu', 50000, { orderable: false })]),
   groups: new Map([[2003, drinkGroups({ temps: 'both', sugar: true, ice: true, milk: true }, 9000)], [2002, []], [54, []]]),
-  settings: { earnRate: 10000, pointsDivisor: 300, serviceFee: 0, tiers: [], stampGoal: 10 },
+  settings: { earnRate: 10000, pointsDivisor: 300, serviceFee: 0, tiers: [], stampGoal: 10 }, promos: [],
 }
 const base = [{ group: 'Temperature', choice: 'Iced', price: 0 }, { group: 'Sweetness', choice: 'Regular Sugar', price: 0 }, { group: 'Ice', choice: 'Regular Ice', price: 0 }]
 const oat = { group: 'Milk', choice: 'Oat Milk', price: 9000 }
 const regular = { group: 'Milk', choice: 'Regular Milk', price: 0 }
 const line = (o: Partial<BagLine>): BagLine => ({ key: 'k', productId: 2003, qty: 2, options: [...base, oat], note: '', free: false, seenUnitPrice: 46000, ...o })
-const input = { outlet: 'gmp' as const, lines: [line({})], pickupName: 'Ann', pickupPhone: '0812-3456 7890', pickupAt: null,
+const input = { outlet: 'gmp' as const, service: 'dine_in' as const, lines: [line({})], pickupName: 'Ann', pickupPhone: '0812-3456 7890', pickupAt: null,
   payment: 'gateway' as const, idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
 
 test('closed at 05:50 Jakarta even though the server is on UTC', () => {
@@ -53,5 +53,10 @@ test('free drink needs enough points (45)', () => {
 test('ok payload', () => {
   expect(prepareOrder(input, cat, member, 0, tenAM)).toMatchObject({ ok: true, payload: {
     subtotal: 102000, member_discount: 10000, total: 92000, points_used: 0, pickup_phone: '+6281234567890', member_id: 'u1', outlet_id: 'gmp',
-    pickup_at: null, items: [{ product_id: 2003, unit_price: 46000, qty: 2 }] } })
+    pickup_at: null, service: 'dine_in', promo_id: null, promo_name: null, promo_discount: 0,
+    items: [{ product_id: 2003, unit_price: 46000, qty: 2 }] } })
+})
+test('a promo that saves more than the member price: list prices, one discount, and it adds up', () => {
+  const r = prepareOrder(input, { ...cat, promos: [{ id: 7, name: 'Christmas', type: 'percent', value: 20, buy: null, get: null, productIds: [] }] }, member, 0, tenAM)
+  expect(r).toMatchObject({ ok: true, payload: { subtotal: 102000, member_discount: 0, promo_id: 7, promo_name: 'Christmas', promo_discount: 20400, total: 81600, items: [{ unit_price: 51000 }] } })
 })

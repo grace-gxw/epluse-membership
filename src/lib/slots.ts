@@ -17,6 +17,9 @@ function jakartaMinutes(now: Date) {
   return { dayStart, min: (shifted - dayStart) / 60_000 }
 }
 
+/** `2026-12-23`: the day it is in Jakarta. */
+export const jakartaDate = (now: Date): string => new Date(now.getTime() + JAKARTA_MS).toISOString().slice(0, 10)
+
 export function isOpen(now: Date, h: Hours): boolean {
   const { min } = jakartaMinutes(now)
   return min >= toMin(h.openTime, 0) && min < toMin(h.closeTime, DAY_MIN)

@@ -24,6 +24,7 @@ export const OptionGroupsSchema = z.array(z.object({
 
 export const PlaceOrderSchema = z.object({
   outlet: OutletId,
+  service: z.enum(['dine_in', 'take_away']),
   lines: z.array(BagLineSchema).min(1).max(50),
   pickupName: z.string().trim().min(1).max(60),
   pickupPhone: z.string(),

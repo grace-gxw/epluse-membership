@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
+    "db:types": "node scripts/gen-types.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -61,8 +61,8 @@ export function useBagData() {
   const current = priced && priced.sig === sig ? priced.data : null
   const items = useMemo(() => new Map((ctx?.items ?? []).map((m) => [m.id, m])), [ctx])
   const totals = current
-    ? { subtotal: current.total - current.fee, fee: current.fee, total: current.total, pointsEarned: current.pointsEarned, pointsUsed: current.pointsUsed }
-    : { ...localTotals(bag.lines, ctx?.fee ?? 0, ctx?.earnRate || 1), pointsUsed: 0 }
+    ? { subtotal: current.total - current.fee + current.promoDiscount, promo: current.promo && { name: current.promo.name, discount: current.promoDiscount }, fee: current.fee, total: current.total, pointsEarned: current.pointsEarned, pointsUsed: current.pointsUsed }
+    : { ...localTotals(bag.lines, ctx?.fee ?? 0, ctx?.earnRate || 1), promo: null, pointsUsed: 0 }
   const unit = (key: string, seen: number) => current?.lines.find((l) => l.key === key)?.unitPrice ?? seen
   const soldOut = bag.lines.some((l) => items.get(l.productId)?.available === false)
   const text = (n: Notice) => noticeText(n, items.get(n.productId)?.name)

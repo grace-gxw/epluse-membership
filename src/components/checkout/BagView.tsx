@@ -112,6 +112,7 @@ export function BagView() {
             )}
             <div className="l-sum">
               <div><span>Subtotal</span><span>{rp(d.totals.subtotal)}</span></div>
+              {d.totals.promo && <div><span>{d.totals.promo.name}</span><span>−{rp(d.totals.promo.discount)}</span></div>}
               {used > 0 && <div><span>Redeemed with points</span><span>{used} pts</span></div>}
               <div><span>Service fee</span><span>{d.totals.fee ? rp(d.totals.fee) : 'None'}</span></div>
             </div>

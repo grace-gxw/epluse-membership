@@ -12,6 +12,7 @@ const auth = () => 'Basic ' + Buffer.from(process.env.MIDTRANS_SERVER_KEY + ':')
 export async function snapCreate(i: { paymentId: string; amount: number; name: string; phone: string; finishUrl: string }) {
   const res = await fetch(snapUrl(), {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     headers: { Authorization: auth(), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       transaction_details: { order_id: i.paymentId, gross_amount: i.amount },

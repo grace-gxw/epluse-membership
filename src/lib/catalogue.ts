@@ -2,18 +2,21 @@ import 'server-only'
 import { fileMode, fileOutletProducts, fileOutlets, fileProducts, fileSettings } from './file-data'
 import { drinkGroups, type DrinkProfile, type OptionGroup } from './options'
 import type { CatalogueItem } from './pricing'
+import { runningPromos, type Promo } from './promos'
 import { OptionGroupsSchema } from './schemas'
+import { loadPromoRows } from './site-data'
 import type { Hours } from './slots'
 import { supabaseServer } from './supabase/server'
 
 export type Settings = { earnRate: number; pointsDivisor: number; serviceFee: number; tiers: [string, number][]; stampGoal: number }
-export type OutletCatalogue = { outlet: { id: string; name: string } & Hours; items: Map<number, CatalogueItem>; groups: Map<number, OptionGroup[]>; settings: Settings }
+export type OutletCatalogue = { outlet: { id: string; name: string } & Hours; items: Map<number, CatalogueItem>; groups: Map<number, OptionGroup[]>; settings: Settings
+  /** Offers on the whole bag that run here today. */
+  promos: Promo[] }
 
 type Row = { price: number; available: boolean; ingredient_cost: number | null
   product: { id: number; name: string; kind: string; archived: boolean; drink_profile: DrinkProfile | null; option_groups: unknown } }
-type Campaign = { outlet_id: string | null; product_id: number; value: number; starts_at: string | null; ends_at: string | null }
 
-function loadFromFile(outlet: string): OutletCatalogue {
+function loadFromFile(outlet: string, offers: Offers): OutletCatalogue {
   const od = fileOutlets().find((o) => o.id === outlet)
   if (!od) throw new Error('unknown outlet')
   const byId = new Map(fileProducts().map((p) => [p.id, p]))
@@ -21,10 +24,12 @@ function loadFromFile(outlet: string): OutletCatalogue {
   const sd = fileSettings()
   return {
     outlet: { id: od.id, name: od.name, openTime: od.open_time, closeTime: od.close_time, slotMinutes: od.slot_minutes, leadMinutes: od.lead_minutes },
-    ...buildMaps(rows, new Map()),
+    ...buildMaps(rows, offers.memberDiscount), promos: offers.promos,
     settings: { earnRate: sd.earn_rate, pointsDivisor: sd.points_divisor, serviceFee: sd.service_fee, tiers: sd.tiers, stampGoal: sd.stamp_goal },
   }
 }
+
+type Offers = ReturnType<typeof runningPromos>
 
 function buildMaps(rows: Row[], discount: Map<number, number>) {
   const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')?.price ?? 0
@@ -43,34 +48,27 @@ function buildMaps(rows: Row[], discount: Map<number, number>) {
 }
 
 export async function loadOutletCatalogue(outlet: string, isMember: boolean): Promise<OutletCatalogue> {
-  if (fileMode) return loadFromFile(outlet)
+  const load = async () => {
+    const offers = runningPromos(await loadPromoRows(), outlet, new Date())
+    if (!isMember) offers.memberDiscount.clear()
+    return offers
+  }
+  if (fileMode) return loadFromFile(outlet, await load())
   const sb = await supabaseServer()
-  const [o, p, s, c] = await Promise.all([
-    sb.from('outlets').select('id, name, open_time, close_time, slot_minutes, lead_minutes').eq('id', outlet).single(),
+  const [offers, o, p, s] = await Promise.all([
+    load(),
+    sb.from('outlets').select('id, name, open_time, close_time, slot_minutes, lead_minutes').eq('id', outlet).eq('active', true).single(),
     sb.from('outlet_products').select('price, available, ingredient_cost, product:products(id, name, kind, archived, drink_profile, option_groups)').eq('outlet_id', outlet),
     sb.from('settings').select('earn_rate, points_divisor, service_fee, tiers, stamp_goal').single(),
-    sb.from('campaigns').select('outlet_id, product_id, value, starts_at, ends_at').eq('type', 'member_price').eq('active', true),
   ])
-  for (const r of [o, p, s, c]) if (r.error) throw new Error(r.error.message)
+  for (const r of [o, p, s]) if (r.error) throw new Error(r.error.message)
 
-  const now = Date.now()
-  const discount = new Map<number, number>()
-  if (isMember) {
-    for (const k of (c.data ?? []) as Campaign[]) {
-      if (k.outlet_id !== null && k.outlet_id !== outlet) continue
-      if (k.starts_at && Date.parse(k.starts_at) > now) continue
-      if (k.ends_at && Date.parse(k.ends_at) < now) continue
-      discount.set(k.product_id, Math.max(discount.get(k.product_id) ?? 0, k.value))
-    }
-  }
-
-  const rows = (p.data ?? []) as unknown as Row[]
-  const { items, groups } = buildMaps(rows, discount)
+  const { items, groups } = buildMaps((p.data ?? []) as unknown as Row[], offers.memberDiscount)
 
   const od = o.data!, sd = s.data!
   return {
     outlet: { id: od.id, name: od.name, openTime: od.open_time, closeTime: od.close_time, slotMinutes: od.slot_minutes, leadMinutes: od.lead_minutes },
-    items, groups,
-    settings: { earnRate: sd.earn_rate, pointsDivisor: sd.points_divisor, serviceFee: sd.service_fee, tiers: sd.tiers, stampGoal: sd.stamp_goal },
+    items, groups, promos: offers.promos,
+    settings: { earnRate: sd.earn_rate, pointsDivisor: sd.points_divisor, serviceFee: sd.service_fee, tiers: sd.tiers as [string, number][], stampGoal: sd.stamp_goal },
   }
 }

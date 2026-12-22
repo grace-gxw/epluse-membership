@@ -6,7 +6,7 @@ const updates: unknown[] = []
 let tables: Record<string, { data: unknown; error: unknown }>
 const chain = (t: string): Record<string, unknown> => {
   const c: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'update']) c[m] = (...a: unknown[]) => { if (m === 'update') updates.push(a[0]); return c }
+  for (const m of ['select', 'eq', 'is', 'order', 'update']) c[m] = (...a: unknown[]) => { if (m === 'update') updates.push(a[0]); return c }
   c.single = async () => tables[t]
   c.maybeSingle = async () => tables[t]
   c.then = (res: (v: unknown) => unknown) => Promise.resolve(tables[t]).then(res)
@@ -23,7 +23,7 @@ import { placeOrder, priceBagAction } from '@/app/(site)/checkout/actions'
 
 const member = { userId: 'u1', code: 'c', name: 'Ann', email: null, phone: '+6281234567890', birthday: null }
 const line = { key: 'k', productId: 2002, qty: 1, options: [], note: '', free: false, seenUnitPrice: 42000 }
-const input = { outlet: 'gmp', lines: [line], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway',
+const input = { outlet: 'gmp', service: 'take_away', lines: [line], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway',
   idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
     'cat:outlet_products': { data: [{ price: 42000, available: true, ingredient_cost: null,
       product: { id: 2002, name: 'Americano', kind: 'drink', archived: false, drink_profile: null, option_groups: [] } }], error: null },
     'cat:settings': { data: { earn_rate: 10000, points_divisor: 300, service_fee: 0, tiers: [], stamp_goal: 10 }, error: null },
-    'cat:campaigns': { data: [], error: null },
+    'cat:promos': { data: [], error: null },
     orders: { data: null, error: null },
     payments: { data: { id: 'pay1', redirect_url: null }, error: null },
   }
@@ -52,6 +52,7 @@ test('non-member -> login, nothing read', async () => {
 })
 test('schema failure -> bad_request', async () => {
   expect(await placeOrder({ ...input, lines: [] })).toEqual({ ok: false, error: 'bad_request' })
+  expect(await placeOrder({ ...input, service: undefined })).toEqual({ ok: false, error: 'bad_request' })
 })
 test('create_order error code is passed through', async () => {
   rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: null, error: { message: 'insufficient_points' } })
@@ -60,8 +61,21 @@ test('create_order error code is passed through', async () => {
 test('gateway: snapCreate with finishUrl, payment row updated, redirectUrl returned', async () => {
   expect(await placeOrder(input)).toEqual({ ok: true, ref: 'EE-GMP-1216-001', redirectUrl: 'https://pay/x' })
   expect(snapCreate).toHaveBeenCalledWith(expect.objectContaining({ paymentId: 'pay1', amount: 42000, finishUrl: 'https://ee.test/orders/EE-GMP-1216-001' }))
-  expect(updates).toEqual([{ snap_token: 'tok', redirect_url: 'https://pay/x' }])
+  expect(updates).toEqual([{ snap_token: '' }, { snap_token: 'tok', redirect_url: 'https://pay/x' }])
   expect(rpc).toHaveBeenCalledWith('create_order', { p: expect.objectContaining({ total: 42000, member_id: 'u1', pickup_phone: '+6281234567890' }) })
+})
+test('two taps at once: the one that comes second leaves the payment and the order alone', async () => {
+  tables.payments = { data: null, error: null } // the mark is already taken
+  expect(await placeOrder(input)).toEqual({ ok: true, ref: 'EE-GMP-1216-001' })
+  expect(snapCreate).not.toHaveBeenCalled()
+  expect(rpc).not.toHaveBeenCalledWith('set_order_status', expect.anything())
+})
+test('a running promo is worked out by the server and shown in the bag', async () => {
+  tables['cat:promos'] = { data: [{ id: 1, name: 'Diskon', title: 'Christmas', type: 'percent', value: 20, buy_qty: null, get_qty: null, product_ids: [], outlet_id: null,
+    starts_on: '2026-12-16', ends_on: '2026-12-16', active: true }], error: null }
+  expect(await priceBagAction({ outlet: 'gmp', lines: [{ ...line, qty: 2 }] })).toMatchObject({ subtotal: 84000, promo: { id: 1, name: 'Christmas' }, promoDiscount: 16800, total: 67200, pointsEarned: 6 })
+  await placeOrder(input)
+  expect(rpc).toHaveBeenCalledWith('create_order', { p: expect.objectContaining({ promo_id: 1, promo_discount: 8400, total: 33600, service: 'take_away' }) })
 })
 test('counter: no snapCreate', async () => {
   rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'R', status: 'received' }, error: null })

@@ -15,6 +15,8 @@ import { SlotPicker } from './SlotPicker'
 import { useBagData } from './useBagData'
 
 type Payment = 'counter' | 'gateway'
+type Service = 'take_away' | 'dine_in'
+const SERVICES: [Service, string][] = [['take_away', 'Take away'], ['dine_in', 'Dine in']]
 const METHODS: { id: Payment; n: string; d: string }[] = [
   { id: 'counter', n: 'Pay at pickup', d: 'Pay at the E+E counter when you collect. Cash or whatever the outlet accepts.' },
   { id: 'gateway', n: 'QRIS, e-wallet, bank transfer', d: 'Pay now through Midtrans. You finish the payment on the next screen.' },
@@ -34,6 +36,7 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
   const [touched, setTouched] = useState(false)
   const [slot, setSlot] = useState('asap')
   const [pay, setPay] = useState<Payment>('counter')
+  const [service, setService] = useState<Service>('take_away')
   const [err, setErr] = useState('')
   const [pending, setPending] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -72,7 +75,7 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
     const sent = sig
     let r: PlaceResult
     try {
-      r = await placeOrder({ outlet: bag.outlet, lines: bag.lines, pickupName: name.trim(), pickupPhone: phone, pickupAt: chosen === 'asap' ? null : chosen, payment: pay, idempotencyKey: k })
+      r = await placeOrder({ outlet: bag.outlet, service, lines: bag.lines, pickupName: name.trim(), pickupPhone: phone, pickupAt: chosen === 'asap' ? null : chosen, payment: pay, idempotencyKey: k })
     } catch {
       // No answer: the order may exist, so the next try keeps the key and gets that order back.
       key.current = restoreKey(k, sent, sigNow.current)
@@ -109,6 +112,11 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
               </div></div></section>
             <section className="o-st"><span className="o-n">02</span><div><h3>Pickup at {ctx.outlet.name}</h3>
               <p className="mut">{ctx.outlet.sub}. Collect at the counter and show your order reference.{hours?.openTime && hours.closeTime ? ` Open ${show(hours.openTime)} to ${show(hours.closeTime)}.` : ' Opening hours are set by the outlet team.'}</p>
+              <div className="o-slots">
+                {SERVICES.map(([v, l]) => (
+                  <label key={v} className={service === v ? 'on' : ''}><input type="radio" name="sv" checked={service === v} onChange={() => setService(v)} />{l}</label>
+                ))}
+              </div>
               {sl && <SlotPicker asap={sl.asap} slots={sl.slots} value={chosen} onChange={setSlot} />}
             </div></section>
             <section className="o-st"><span className="o-n">03</span><div><h3>Your order</h3>
@@ -139,6 +147,7 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
           <aside className="o-side o-sum"><div className="lb">Summary</div>
             <div className="l-sum">
               <div><span>Subtotal</span><span>{rp(d.totals.subtotal)}</span></div>
+              {d.totals.promo && <div><span>{d.totals.promo.name}</span><span>−{rp(d.totals.promo.discount)}</span></div>}
               {d.totals.pointsUsed > 0 && <div><span>Redeemed with points</span><span>{d.totals.pointsUsed} pts</span></div>}
               <div><span>Service fee</span><span>{d.totals.fee ? rp(d.totals.fee) : 'None'}</span></div>
             </div>

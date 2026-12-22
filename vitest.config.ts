@@ -17,7 +17,7 @@ export default defineConfig({
         },
       },
       {
-        resolve: { alias },
+        resolve: { alias: unitAlias },
         test: {
           name: 'db',
           include: ['tests/db/**/*.test.ts'],

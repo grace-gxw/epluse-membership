@@ -16,8 +16,8 @@ const PriceSchema = z.object({ outlet: OutletId, lines: z.array(BagLineSchema).m
 export async function priceBagAction(i: { outlet: string; lines: z.infer<typeof BagLineSchema>[] }) {
   const { outlet, lines } = PriceSchema.parse(i)
   const isMember = (await getMember()).kind === 'member'
-  const { items, settings } = await loadOutletCatalogue(outlet, isMember)
-  const r = priceBag(lines, items, { fee: settings.serviceFee, divisor: settings.pointsDivisor, isMember })
+  const { items, settings, promos } = await loadOutletCatalogue(outlet, isMember)
+  const r = priceBag(lines, items, { fee: settings.serviceFee, divisor: settings.pointsDivisor, isMember, promos })
   return { ...r, pointsEarned: pointsEarned(r.total, r.fee, settings.earnRate) }
 }
 
@@ -55,12 +55,17 @@ export async function placeOrder(input: unknown): Promise<Result> {
   const order = created.data as { id: string; ref: string; status: string }
   if (i.payment !== 'gateway' || prep.payload.total <= 0 || order.status !== 'awaiting_payment') return { ok: true, ref: order.ref }
 
+  // Two taps can arrive together and get the same order back. Only the one that takes this mark opens the payment;
+  // the other sends the customer to the order page, where the payment link appears.
+  const claim = await supabaseAdmin.from('payments').update({ snap_token: '' }).eq('order_id', order.id).is('snap_token', null).select('id').maybeSingle()
+  if (!claim.error && !claim.data) return { ok: true, ref: order.ref }
+
   try {
-    const pay = await supabaseAdmin.from('payments').select('id').eq('order_id', order.id).single()
-    if (pay.error) throw new Error(pay.error.message)
-    const snap = await snapCreate({ paymentId: pay.data.id, amount: prep.payload.total, name: i.pickupName,
+    if (claim.error) throw new Error(claim.error.message)
+    const paymentId = claim.data!.id
+    const snap = await snapCreate({ paymentId, amount: prep.payload.total, name: i.pickupName,
       phone: prep.payload.pickup_phone, finishUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/orders/${order.ref}` })
-    const up = await supabaseAdmin.from('payments').update({ snap_token: snap.token, redirect_url: snap.redirectUrl }).eq('id', pay.data.id)
+    const up = await supabaseAdmin.from('payments').update({ snap_token: snap.token, redirect_url: snap.redirectUrl }).eq('id', paymentId)
     if (up.error) throw new Error(up.error.message)
     return { ok: true, ref: order.ref, redirectUrl: snap.redirectUrl }
   } catch (e) {

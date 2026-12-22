@@ -32,7 +32,7 @@ export async function getMember(): Promise<Gate> {
   if (!user) return { kind: 'anon' }
   const { data: r } = await sb.from('members').select('user_id, code, name, email, phone, birthday').eq('user_id', user.id).maybeSingle()
   const member: Member | null = r
-    ? { userId: r.user_id, code: r.code, name: r.name, email: r.email, phone: r.phone, birthday: r.birthday }
+    ? { userId: r.user_id, code: r.code, name: r.name, email: r.email, phone: r.phone ?? '', birthday: r.birthday }
     : null
   return memberGate(user, member)
 }
@@ -53,7 +53,7 @@ export async function requireStaff(o: { admin?: boolean; outlet?: string } = {})
   const { data: r } = await sb.from('staff').select('user_id, name, role, active').eq('user_id', user.id).maybeSingle()
   if (!r || !r.active) redirect('/staff/login')
   const { data: so } = await sb.from('staff_outlets').select('outlet_id').eq('user_id', user.id)
-  const staff: Staff = { userId: r.user_id, name: r.name, role: r.role, outlets: (so ?? []).map((x) => x.outlet_id) }
+  const staff: Staff = { userId: r.user_id, name: r.name, role: r.role as Staff['role'], outlets: (so ?? []).map((x) => x.outlet_id) }
   if (o.admin && staff.role !== 'admin') notFound()
   if (o.outlet && !canUseOutlet(staff, o.outlet)) notFound()
   return staff

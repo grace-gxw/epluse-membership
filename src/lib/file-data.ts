@@ -2,6 +2,7 @@ import 'server-only'
 import cat from '../../supabase/seed/catalogue.json'
 import { categoryIds } from '../../scripts/build-seed.mjs'
 import type { DrinkProfile, OptionGroup } from './options'
+import type { PromoRow } from './promos'
 
 // File mode: no Supabase URL configured, so the frontend reads the seed catalogue directly.
 export const fileMode = !process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -38,6 +39,12 @@ export function fileOutletProducts(outlet: string): OutletProductRow[] {
   if (!cat.outlets.some((o) => o.id === outlet)) return []
   return products.filter((p) => p.kind !== 'display')
     .map((p) => ({ outlet_id: outlet, product_id: p.id, price: p.price, available: true, ingredient_cost: null }))
+}
+
+export function filePromos(): PromoRow[] {
+  return (cat.promos as unknown as { id: number; name: string; title: string | null; type: PromoRow['type']; value: number | null; buy: number | null; get: number | null; products: number[]; from: string; to: string; banner: string | null }[])
+    .map((p) => ({ id: p.id, name: p.name, title: p.title, type: p.type, value: p.value, buy_qty: p.buy, get_qty: p.get, product_ids: p.products, outlet_id: null,
+      starts_on: p.from, ends_on: p.to, active: true, banner_path: p.banner, show_in_app: true, show_on_web: true }))
 }
 
 export function fileSettings() {

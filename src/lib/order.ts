@@ -8,10 +8,11 @@ import type { PlaceOrderSchema } from './schemas'
 import { isOpen, pickupSlots } from './slots'
 
 export type CreateOrderPayload = {
-  member_id: string; outlet_id: string; idempotency_key: string
+  member_id: string; outlet_id: string; idempotency_key: string; service: 'dine_in' | 'take_away'
   pickup_name: string; pickup_phone: string; pickup_at: string | null
   payment_method: 'gateway' | 'counter'
-  subtotal: number; member_discount: number; fee: number; total: number; points_used: number
+  subtotal: number; member_discount: number; promo_id: number | null; promo_name: string | null; promo_discount: number
+  fee: number; total: number; points_used: number
   items: { product_id: number; name: string; qty: number; unit_price: number
            options: { group: string; choice: string; price: number }[]; note: string
            is_free: boolean; points_cost: number }[]
@@ -39,7 +40,7 @@ export function prepareOrder(input: z.infer<typeof PlaceOrderSchema>, cat: Outle
     if (cat.items.has(l.productId) && validateChoices(cat.groups.get(l.productId) ?? [], l.options)) return { ok: false, error: 'bad_options' }
   }
 
-  const priced = priceBag(lines, cat.items, { fee: cat.settings.serviceFee, divisor: cat.settings.pointsDivisor, isMember: true })
+  const priced = priceBag(lines, cat.items, { fee: cat.settings.serviceFee, divisor: cat.settings.pointsDivisor, isMember: true, promos: cat.promos })
   notices.push(...priced.notices)
   if (notices.length) return { ok: false, error: 'changed', notices }
   if (priced.pointsUsed > balance) return { ok: false, error: 'insufficient_points' }
@@ -47,10 +48,11 @@ export function prepareOrder(input: z.infer<typeof PlaceOrderSchema>, cat: Outle
   return {
     ok: true,
     payload: {
-      member_id: member.userId, outlet_id: input.outlet, idempotency_key: input.idempotencyKey,
+      member_id: member.userId, outlet_id: input.outlet, idempotency_key: input.idempotencyKey, service: input.service,
       pickup_name: input.pickupName, pickup_phone: phone, pickup_at: input.pickupAt,
       payment_method: input.payment,
-      subtotal: priced.subtotal, member_discount: priced.memberDiscount, fee: priced.fee, total: priced.total, points_used: priced.pointsUsed,
+      subtotal: priced.subtotal, member_discount: priced.memberDiscount,
+      promo_id: priced.promo?.id ?? null, promo_name: priced.promo?.name ?? null, promo_discount: priced.promoDiscount, fee: priced.fee, total: priced.total, points_used: priced.pointsUsed,
       items: priced.lines.map((l) => ({ product_id: l.productId, name: l.name, qty: l.qty, unit_price: l.unitPrice,
         options: l.options, note: l.note, is_free: l.free, points_cost: l.pointsCost })),
     },
