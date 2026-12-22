@@ -21,7 +21,8 @@ select jsonb_build_object(
       'cancelRate', coalesce((select count(*) filter (where status = 'cancelled')::float / nullif(count(*) filter (where status in ('completed', 'cancelled')), 0) from o), 0),
       'open', (select count(*) from o where status in ('received', 'confirmed', 'preparing', 'ready'))) from total t),
   'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', d.day::date, 'orders', coalesce(x.n, 0), 'revenue', coalesce(x.revenue, 0)) order by d.day), '[]')
-    from (select generate_series(min(local_day), max(local_day), interval '1 day') as day from done) d
+    from (select generate_series(coalesce((p_from at time zone 'Asia/Jakarta')::date, (select min(local_day) from done)),
+      coalesce(((p_to - interval '1 microsecond') at time zone 'Asia/Jakarta')::date, (now() at time zone 'Asia/Jakarta')::date), interval '1 day') as day) d
     left join (select local_day, count(*) as n, sum(total) as revenue from done group by local_day) x on x.local_day = d.day::date),
   'outlets', (select coalesce(jsonb_agg(jsonb_build_object('outlet', x.outlet_id, 'revenue', x.revenue, 'transactions', x.n) order by x.revenue desc), '[]')
     from (select outlet_id, sum(total) as revenue, count(*) as n from done group by outlet_id) x),

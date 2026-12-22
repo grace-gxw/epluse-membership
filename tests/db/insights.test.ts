@@ -20,11 +20,12 @@ test('insights adds up finished orders per outlet, day, product, promo and tier'
   await order(n.id, 'gmp', '2025-05-07T07:00:00Z', [line(2003, 'Latte', 42000)], {}, 'cancelled')
   await order(n.id, 'gmp', '2025-05-07T08:00:00Z', [line(2003, 'Latte', 42000)], {}, '')
 
-  const get = async (outlet: string | null) => (await one('insights', { p_outlet: outlet, p_from: '2025-05-01', p_to: '2025-06-01' })).insights
+  const get = async (outlet: string | null) => (await one('insights', { p_outlet: outlet, p_from: '2025-05-01T00:00:00+07:00', p_to: '2025-06-01T00:00:00+07:00' })).insights
   const all = await get(null)
   expect(all.online).toMatchObject({ sales: 87000 + 103200 + 45000, orders: 3, avg: 78400, open: 1 })
   expect(all.online.cancelRate).toBeCloseTo(1 / 4)
-  expect(all.daily).toEqual([
+  expect(all.daily).toHaveLength(31) // every day of the range, so a quiet day is a zero in the chart
+  expect(all.daily.slice(4, 7)).toEqual([
     { day: '2025-05-05', orders: 1, revenue: 87000 }, { day: '2025-05-06', orders: 0, revenue: 0 }, { day: '2025-05-07', orders: 2, revenue: 148200 }])
   expect(all.outlets).toEqual([{ outlet: 'gmp', revenue: 190200, transactions: 2 }, { outlet: 'tri', revenue: 45000, transactions: 1 }])
   expect(all.products[0]).toMatchObject({ id: 2003, name: 'Latte', units: 3, revenue: 126000 })

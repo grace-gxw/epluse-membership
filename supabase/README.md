@@ -1,7 +1,71 @@
-# Supabase
+# Database
 
-This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
+Isi folder ini:
 
-Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
+- `migrations/`: semua tabel, aturan akses, dan fungsi, dalam empat file berurutan (inti, poin dan stamp, pesanan, laporan).
+- `seed.sql`: 6 outlet, menu, dan 3 promo liburan. Dibuat dari `seed/catalogue.json` dengan `node scripts/build-seed.mjs`; jangan diubah langsung.
 
-[Supabase](https://supabase.com) is an open source Postgres development platform.
+Uang, poin, stamp, dan status pesanan hanya berubah lewat fungsi database, yang memeriksa siapa pemanggilnya. Browser hanya bisa membaca, dan hanya baris miliknya.
+
+## Menguji tanpa Docker
+
+```powershell
+npm run test:db
+```
+
+Perintah ini menyalakan Postgres 17 sementara, menjalankan semua migrasi dan seed, lalu menguji kode server yang asli di atasnya. Supabase sendiri tidak ikut jalan: login, penyimpanan foto, dan Data API diganti tiruan kecil (`tests/db/api.ts`), sedangkan Realtime tidak diuji.
+
+Proyek Supabase lama membuka tabel baru ke browser, yang baru menutupnya. Migrasi harus benar di keduanya. Untuk menguji yang tertutup:
+
+```powershell
+$env:DB_CLOSED = '1'; npm run test:db; Remove-Item Env:DB_CLOSED
+```
+
+Setelah mengubah migrasi, buat ulang tipe TypeScript-nya:
+
+```powershell
+npm run db:types
+```
+
+## Memasang di Supabase
+
+1. Buat proyek di region Singapore.
+2. Hubungkan dan kirim migrasi beserta seed:
+
+   ```powershell
+   npx supabase login
+   ```
+
+   ```powershell
+   npx supabase link --project-ref <ref-proyek>
+   ```
+
+   ```powershell
+   npx supabase db push --include-seed
+   ```
+
+3. Isi `.env.local` memakai contoh `.env.example`. Kunci rahasia hanya untuk server.
+4. Nyalakan login nomor HP di Authentication, Sign In / Providers, Phone, dengan akun SMS (Twilio).
+5. Buat akun manajemen pertama. Kata sandinya ditampilkan sekali:
+
+   ```powershell
+   node --env-file=.env.local scripts/create-admin.mjs <email> <nama>
+   ```
+
+6. Midtrans: isi Notification URL dengan `https://<domain>/api/payments/midtrans/notify`. Mulai dengan kunci sandbox.
+7. Vercel: isi variabel yang sama dan `CRON_SECRET`. Tugas pembersihan tiap 10 menit (`vercel.json`) butuh paket Pro.
+
+Coba ini di proyek asli sebelum dibuka, karena tidak bisa diuji di komputer:
+
+- masuk dengan SMS;
+- pesan dan bayar di sandbox Midtrans, lalu pastikan statusnya berubah sendiri;
+- unggah satu foto menu;
+- jalankan Security Advisor dan Performance Advisor di dashboard Supabase.
+
+## Menghapus data member yang keluar
+
+Jalankan di SQL Editor. Pesanan dan poin tetap ada untuk pembukuan, tetapi nama, HP, email, dan tanggal lahirnya hilang. Pesanan yang masih berjalan harus selesai dulu.
+
+```sql
+select anonymize_member((select user_id from members where code = 'EE-XXXX-XXXX'));
+```

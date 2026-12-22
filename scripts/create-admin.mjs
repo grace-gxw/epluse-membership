@@ -13,6 +13,9 @@ const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABA
 const password = randomBytes(12).toString('base64url').slice(0, 16)
 const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true })
 if (error) throw error
-const { error: e2 } = await sb.from('staff').insert({ user_id: data.user.id, name, role: 'admin', active: true })
-if (e2) throw e2
+const { error: e2 } = await sb.from('staff').insert({ user_id: data.user.id, name, email, role: 'admin', active: true })
+if (e2) {
+  await sb.auth.admin.deleteUser(data.user.id) // no half-made account: it would block this email
+  throw e2
+}
 console.log(`Admin created: ${email}\nPassword (shown once): ${password}`)

@@ -89,8 +89,30 @@ async function callFunction(who: Who, name: string, args: Record<string, unknown
   return f.proretset ? plain : (plain[0] ?? null)
 }
 
+/** What the server sent to Supabase's file storage and what it asked the auth server about accounts, besides creating them. */
+export const uploads: { path: string; type: string | null; bytes: number }[] = []
+export const accountChanges: { id: string; change: Record<string, unknown> }[] = []
+
+async function otherServices(req: Request, path: string): Promise<Response> {
+  if (path.startsWith('/storage/v1/object/')) {
+    uploads.push({ path: path.replace('/storage/v1/object/', ''), type: req.headers.get('content-type'), bytes: (await req.arrayBuffer()).byteLength })
+    return Response.json({ Key: path, Id: 'x' })
+  }
+  const user = path.replace('/auth/v1/admin/users', '').slice(1)
+  if (req.method === 'POST') {
+    const { email } = (await req.json()) as { email: string }
+    if ((await sql('select 1 from auth.users where email = $1', [email])).length) return Response.json({ code: 422, error_code: 'email_exists', msg: 'A user with this email address has already been registered' }, { status: 422 })
+    return Response.json((await sql('insert into auth.users (email) values ($1) returning id, email', [email]))[0])
+  }
+  if (req.method === 'DELETE') { await sql('delete from auth.users where id = $1', [user]); return Response.json({}) }
+  accountChanges.push({ id: user, change: (await req.json()) as Record<string, unknown> })
+  return Response.json({ id: user })
+}
+
 async function handle(who: Who, req: Request): Promise<Response> {
-  const u = new URL(req.url), table = u.pathname.replace('/rest/v1/', ''), q = u.searchParams
+  const u = new URL(req.url)
+  if (!u.pathname.startsWith('/rest/v1/')) return otherServices(req, u.pathname)
+  const table = u.pathname.replace('/rest/v1/', ''), q = u.searchParams
   const reply = (status: number, body: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   // .single() and .maybeSingle() ask for one object instead of a list.
   const answer = (rows: unknown[]) => (!req.headers.get('accept')?.includes('vnd.pgrst.object') ? reply(200, rows) : rows.length === 1 ? reply(200, rows[0])
