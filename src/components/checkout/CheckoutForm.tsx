@@ -75,7 +75,8 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
     const sent = sig
     let r: PlaceResult
     try {
-      r = await placeOrder({ outlet: bag.outlet, service, lines: bag.lines, pickupName: name.trim(), pickupPhone: phone, pickupAt: chosen === 'asap' ? null : chosen, payment: pay, idempotencyKey: k })
+      r = await placeOrder({ outlet: bag.outlet, service, lines: bag.lines, pickupName: name.trim(), pickupPhone: phone, pickupAt: chosen === 'asap' ? null : chosen, payment: pay, idempotencyKey: k,
+        seenTotal: d.totals.total, seenPoints: d.totals.pointsUsed })
     } catch {
       // No answer: the order may exist, so the next try keeps the key and gets that order back.
       key.current = restoreKey(k, sent, sigNow.current)

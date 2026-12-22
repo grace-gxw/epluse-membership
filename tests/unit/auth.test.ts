@@ -11,6 +11,9 @@ test('memberGate', () => {
   expect(memberGate(null, null)).toEqual({ kind: 'anon' })
   // Review Focus #5: OTP passed but profile not filled in
   expect(memberGate({ id: 'u1', phone: '6281200000001' }, null)).toEqual({ kind: 'needs_profile', userId: 'u1', phone: '+6281200000001' })
+  // The auth server stores every number without its plus sign, also one from Singapore.
+  expect(memberGate({ id: 'u1', phone: '6591234567' }, null)).toMatchObject({ phone: '+6591234567' })
+  expect(memberGate({ id: 'u1', phone: '' }, null)).toMatchObject({ phone: '' })
 })
 
 test('canUseOutlet', () => {

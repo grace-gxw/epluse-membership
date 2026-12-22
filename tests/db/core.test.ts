@@ -69,6 +69,10 @@ test('import_products updates by name, adds new items and categories, and keeps 
   expect(await sql('select * from public.price_history where product_id = $1', [mocha])).toHaveLength(6)
   expect(await sql('select * from public.outlet_products where product_id = $1', [await id('Pumpkin Latte')])).toHaveLength(6)
   expect(await codeOf(rpc('import_products', { p_actor: (await newStaff('staff', ['gmp'])).id, p_rows: rows }))).toBe('forbidden')
+  // One bad row: nothing of the list stays.
+  const half = JSON.stringify([{ category: 'Half', name: 'Half Latte', price: 1000 }, { category: 'Half', name: 'Other', price: -1 }])
+  expect(await codeOf(rpc('import_products', { p_actor: ad.id, p_rows: half }))).toBe('invalid_amount')
+  expect(await sql("select 1 from public.categories where name = 'Half' union all select 1 from public.products where name = 'Half Latte'")).toEqual([])
 })
 test('the three holiday promos are seeded; paused and finished ones are hidden from the public', async () => {
   const q = 'select id, type, value, product_ids, starts_on, ends_on from public.promos order by id'

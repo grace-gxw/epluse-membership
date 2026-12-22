@@ -41,6 +41,9 @@ export const PlaceOrderSchema = z.object({
   pickupPhone: z.string(),
   pickupAt: z.string().nullable(),
   payment: z.enum(['gateway', 'counter']),
+  /** What the page showed. When the server works out something else, the customer sees that first. */
+  seenTotal: z.number().int(),
+  seenPoints: z.number().int(),
   idempotencyKey: z.uuid(),
 })
 

@@ -20,7 +20,7 @@ const oat = { group: 'Milk', choice: 'Oat Milk', price: 9000 }
 const regular = { group: 'Milk', choice: 'Regular Milk', price: 0 }
 const line = (o: Partial<BagLine>): BagLine => ({ key: 'k', productId: 2003, qty: 2, options: [...base, oat], note: '', free: false, seenUnitPrice: 46000, ...o })
 const input = { outlet: 'gmp' as const, service: 'dine_in' as const, lines: [line({})], pickupName: 'Ann', pickupPhone: '0812-3456 7890', pickupAt: null,
-  payment: 'gateway' as const, idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
+  seenTotal: 92000, seenPoints: 0, payment: 'gateway' as const, idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
 
 test('closed at 05:50 Jakarta even though the server is on UTC', () => {
   expect(prepareOrder(input, cat, member, 0, new Date('2026-12-15T22:50:00Z'))).toEqual({ ok: false, error: 'closed' })
@@ -47,8 +47,8 @@ test('missing, sold-out and display products come back as notices', () => {
 })
 test('free drink needs enough points (45)', () => {
   const free = line({ free: true, qty: 1, options: [...base, regular], seenUnitPrice: 0 })
-  expect(prepareOrder({ ...input, lines: [free] }, cat, member, 40, tenAM)).toMatchObject({ error: 'insufficient_points' })
-  expect(prepareOrder({ ...input, lines: [free] }, cat, member, 45, tenAM)).toMatchObject({ ok: true, payload: { points_used: 45, total: 0 } })
+  expect(prepareOrder({ ...input, lines: [free], seenTotal: 0, seenPoints: 45 }, cat, member, 40, tenAM)).toMatchObject({ error: 'insufficient_points' })
+  expect(prepareOrder({ ...input, lines: [free], seenTotal: 0, seenPoints: 45 }, cat, member, 45, tenAM)).toMatchObject({ ok: true, payload: { points_used: 45, total: 0 } })
 })
 test('ok payload', () => {
   expect(prepareOrder(input, cat, member, 0, tenAM)).toMatchObject({ ok: true, payload: {
@@ -57,6 +57,6 @@ test('ok payload', () => {
     items: [{ product_id: 2003, unit_price: 46000, qty: 2 }] } })
 })
 test('a promo that saves more than the member price: list prices, one discount, and it adds up', () => {
-  const r = prepareOrder(input, { ...cat, promos: [{ id: 7, name: 'Christmas', type: 'percent', value: 20, buy: null, get: null, productIds: [] }] }, member, 0, tenAM)
+  const r = prepareOrder({ ...input, seenTotal: 81600 }, { ...cat, promos: [{ id: 7, name: 'Christmas', type: 'percent', value: 20, buy: null, get: null, productIds: [] }] }, member, 0, tenAM)
   expect(r).toMatchObject({ ok: true, payload: { subtotal: 102000, member_discount: 0, promo_id: 7, promo_name: 'Christmas', promo_discount: 20400, total: 81600, items: [{ unit_price: 51000 }] } })
 })

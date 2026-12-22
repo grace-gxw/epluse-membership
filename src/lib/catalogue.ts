@@ -31,9 +31,12 @@ function loadFromFile(outlet: string, offers: Offers): OutletCatalogue {
 
 type Offers = ReturnType<typeof runningPromos>
 
+/** The item behind the oat milk choice of every drink: its price is the extra charge. By number, because management can rename it. */
+const OAT_MILK = 2027
+
 function buildMaps(rows: Row[], discount: Map<number, number>) {
-  const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')
-  const milks = (g: OptionGroup): OptionGroup => (g.name === 'Milk' && oat && !oat.available ? { ...g, choices: g.choices.filter((c) => c.name !== 'Oat Milk') } : g)
+  const oat = rows.find((r) => r.product.id === OAT_MILK && r.available && !r.product.archived)
+  const milks = (g: OptionGroup): OptionGroup => (g.name === 'Milk' && !oat ? { ...g, choices: g.choices.filter((c) => c.name !== 'Oat Milk') } : g)
   const items = new Map<number, CatalogueItem>()
   const groups = new Map<number, OptionGroup[]>()
   for (const r of rows) {

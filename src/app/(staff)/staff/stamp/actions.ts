@@ -13,7 +13,7 @@ export type Request = { id: string; item: string; points: number; status: string
 /** The member behind a scanned QR code or a typed member code, and the item they want to redeem if the code carries one. */
 export async function findMember(outlet: string, text: string): Promise<Result<{ member: Desk; request: Request | null }>> {
   await requireStaff({ outlet: OutletId.parse(outlet) })
-  const typed = z.string().max(200).parse(text)
+  const typed = z.string().parse(text).slice(0, 200)
   const qr = parseQr(typed) ?? { code: typed.trim().toUpperCase() }
   const member = await deskMember(qr.code)
   if (!member) return { ok: false, error: 'not_found' }

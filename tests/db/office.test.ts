@@ -94,6 +94,14 @@ describe('orders', () => {
   })
 })
 
+test('something typed wrong gets an answer, not a crash', async () => {
+  as(boss); const bad = no('bad_request')
+  for (const name of ['', '   ', 'x'.repeat(61)]) { expect(await catalogue.addCategory(name)).toEqual(bad); expect(await catalogue.renameCategory(1, name)).toEqual(bad) }
+  for (const n of [-1, 1.5, NaN, 1e12]) { expect(await catalogue.setPrice(['gmp'], [LATTE], n)).toEqual(bad); expect(await catalogue.setCost(['gmp'], [LATTE], n)).toEqual(bad) }
+  expect(await catalogue.importProducts('x'.repeat(200_001))).toEqual(bad)
+  expect(await stamp.findMember('gmp', 'x'.repeat(300))).toEqual(no('not_found'))
+})
+
 describe('stamp desk', () => {
   test('scan or type a card, save a receipt once, redeem a free drink', async () => {
     const m = await newMember({ points: 0 }); as(gmp)

@@ -28,9 +28,9 @@ export type OrderRow = {
   items: { product_id: number; name: string; qty: number; unit_price: number; options: unknown; note: string; is_free: boolean; points_cost: number }[]
 }
 
-/** The same rule as set_order_status: a member may stop an order as long as nobody has paid or accepted it. */
-export const canCancel = (o: Pick<OrderRow, 'status' | 'payment_method' | 'payment_status'>) =>
-  o.status === 'awaiting_payment' || (o.status === 'received' && o.payment_method === 'counter' && o.payment_status === 'pending')
+/** The same rule as set_order_status: a member may stop an order until the outlet accepts it, but not once money has been paid. */
+export const canCancel = (o: Pick<OrderRow, 'status' | 'payment_method' | 'payment_status' | 'total'>) =>
+  o.status === 'awaiting_payment' || (o.status === 'received' && (o.total === 0 || (o.payment_method === 'counter' && o.payment_status === 'pending')))
 
 export const toOrder = (r: OrderRow): Order => ({
   id: r.id, ref: r.ref, outlet: r.outlet, service: r.service as Order['service'], status: r.status as OrderStatus,

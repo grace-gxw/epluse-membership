@@ -2,7 +2,7 @@ import 'server-only'
 import { getStatus, mapStatus } from './midtrans'
 import { supabaseAdmin } from './supabase/admin'
 
-/** A payment link lives 15 minutes (snapCreate). After this, one that Midtrans does not know was never opened. */
+/** A payment link lives 15 minutes (snapCreate). After this, one that Midtrans does not know was never opened, and a refused one will not be tried again (apply_payment). */
 export const STALE_MS = 20 * 60_000
 
 /**

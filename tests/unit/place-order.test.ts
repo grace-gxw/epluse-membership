@@ -23,7 +23,7 @@ import { placeOrder, priceBagAction } from '@/app/(site)/checkout/actions'
 
 const member = { userId: 'u1', code: 'c', name: 'Ann', email: null, phone: '+6281234567890', birthday: null }
 const line = { key: 'k', productId: 2002, qty: 1, options: [], note: '', free: false, seenUnitPrice: 42000 }
-const input = { outlet: 'gmp', service: 'take_away', lines: [line], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway',
+const input = { outlet: 'gmp', service: 'take_away', lines: [line], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway', seenTotal: 42000, seenPoints: 0,
   idempotencyKey: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b' }
 
 beforeEach(() => {
@@ -74,7 +74,7 @@ test('a running promo is worked out by the server and shown in the bag', async (
   tables['cat:promos'] = { data: [{ id: 1, name: 'Diskon', title: 'Christmas', type: 'percent', value: 20, buy_qty: null, get_qty: null, product_ids: [], outlet_id: null,
     starts_on: '2026-12-16', ends_on: '2026-12-16', active: true }], error: null }
   expect(await priceBagAction({ outlet: 'gmp', lines: [{ ...line, qty: 2 }] })).toMatchObject({ subtotal: 84000, promo: { id: 1, name: 'Christmas' }, promoDiscount: 16800, total: 67200, pointsEarned: 6 })
-  await placeOrder(input)
+  await placeOrder({ ...input, seenTotal: 33600 })
   expect(rpc).toHaveBeenCalledWith('create_order', { p: expect.objectContaining({ promo_id: 1, promo_discount: 8400, total: 33600, service: 'take_away' }) })
 })
 test('oat milk sold out at this outlet: the choice is gone from every drink', async () => {
@@ -83,7 +83,7 @@ test('oat milk sold out at this outlet: the choice is gone from every drink', as
     { price: 42000, available: true, ingredient_cost: null, product: { id: 2002, name: 'Latte', kind: 'drink', archived: false, drink_profile: { temps: 'hot', sugar: false, ice: false, milk: true }, option_groups: [] } }], error: null })
   const oat = { ...line, options: [{ group: 'Milk', choice: 'Oat Milk', price: 9000 }], seenUnitPrice: 51000 }
   tables['cat:outlet_products'] = drink(true)
-  expect(await placeOrder({ ...input, lines: [oat] })).toMatchObject({ ok: true })
+  expect(await placeOrder({ ...input, lines: [oat], seenTotal: 51000 })).toMatchObject({ ok: true })
   tables['cat:outlet_products'] = drink(false)
   expect(await placeOrder({ ...input, lines: [oat] })).toEqual({ ok: false, error: 'bad_options' })
   expect(await placeOrder({ ...input, lines: [{ ...oat, options: [{ group: 'Milk', choice: 'Regular Milk', price: 0 }], seenUnitPrice: 42000 }] })).toMatchObject({ ok: true })
@@ -112,7 +112,7 @@ test('gateway order with total 0 -> no snapCreate', async () => {
   rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'R', status: 'received' }, error: null })
   tables['cat:outlet_products'] = { data: [{ price: 0, available: true, ingredient_cost: null,
     product: { id: 2002, name: 'Americano', kind: 'drink', archived: false, drink_profile: null, option_groups: [] } }], error: null }
-  expect(await placeOrder({ ...input, lines: [{ ...line, seenUnitPrice: 0 }] })).toEqual({ ok: true, ref: 'R' })
+  expect(await placeOrder({ ...input, lines: [{ ...line, seenUnitPrice: 0 }], seenTotal: 0 })).toEqual({ ok: true, ref: 'R' })
   expect(snapCreate).not.toHaveBeenCalled()
 })
 test('client price is never trusted: stale seenUnitPrice -> changed, no order', async () => {

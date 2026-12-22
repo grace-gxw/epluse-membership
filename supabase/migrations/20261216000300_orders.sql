@@ -154,7 +154,7 @@ create function private.tier_name(p_lifetime int) returns text language sql stab
   select t ->> 0 from public.settings s, jsonb_array_elements(s.tiers) t where (t ->> 1)::int <= p_lifetime order by (t ->> 1)::int desc limit 1
 $$;
 
--- Outlet staff follow the steps on the board; only management records a refund. A member may only cancel an order that is not paid yet.
+-- Outlet staff follow the steps on the board; only management records a refund. A member may cancel until the outlet accepts the order, but not once money has been paid.
 create function public.set_order_status(p_actor uuid, p_order uuid, p_to text, p_receipt_no text default null) returns public.orders
 language plpgsql security definer set search_path = '' as $$
 declare o public.orders; v_staff boolean; v_earned int;
@@ -169,7 +169,7 @@ begin
     or (p_to = 'cancelled' and o.status in ('received', 'confirmed', 'preparing', 'ready'))
     or (p_to = 'refunded' and o.status = 'cancelled' and o.payment_status = 'paid')) then null;
   elsif p_actor = o.member_id and p_to = 'cancelled' and (o.status = 'awaiting_payment'
-    or (o.status = 'received' and o.payment_method = 'counter' and o.payment_status = 'pending')) then null;
+    or (o.status = 'received' and (o.total = 0 or (o.payment_method = 'counter' and o.payment_status = 'pending')))) then null;
   elsif v_staff then raise exception 'invalid_transition';
   else raise exception 'forbidden';
   end if;
@@ -192,6 +192,7 @@ begin
     o.points_earned := v_earned;
   elsif p_to = 'cancelled' then
     perform private.release_points(o);
+    if o.total = 0 then o.payment_status := 'refunded'; end if; -- paid with points only, and those are back: no money is owed
   elsif p_to = 'refunded' then
     perform private.release_points(o);
     if o.points_earned > 0 then
@@ -221,6 +222,10 @@ begin
   select * into y from public.payments z where z.id = p_payment for update;
   if p_amount is distinct from y.amount then raise exception 'amount_mismatch'; end if;
   if p_status = y.status or p_status = 'pending' or y.status = 'refunded' or (y.status = 'paid' and p_status = 'expired') then return o; end if;
+
+  -- A refused card is not the end: in the same Midtrans window the customer can pay another way until the link expires (15 minutes).
+  -- After 20 minutes (STALE_MS in src/lib/payments.ts) the clean-up asks again, and then it counts.
+  if p_status = 'failed' and o.status = 'awaiting_payment' and y.created_at > now() - interval '20 minutes' then return o; end if;
 
   update public.payments z set status = p_status, transaction_id = p_transaction_id, payment_type = p_payment_type, last_notification = p_raw where z.id = y.id;
   -- A refund made at Midtrans is only recorded here; staff mark the order, which also settles the points.
@@ -281,6 +286,7 @@ begin
   update public.members m set name = '', email = null, phone = null, birthday = null where m.user_id = p_member;
   update public.orders o set pickup_name = '', pickup_phone = '' where o.member_id = p_member;
   update public.order_items i set note = '' from public.orders o where o.id = i.order_id and o.member_id = p_member and i.note <> '';
+  update public.payments y set last_notification = null from public.orders o where o.id = y.order_id and o.member_id = p_member;
   delete from public.counter_redemptions c where c.member_id = p_member and c.status = 'requested';
   delete from auth.users u where u.id = p_member;
 end $$;

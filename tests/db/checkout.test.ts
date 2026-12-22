@@ -14,7 +14,7 @@ import { placeOrder, priceBagAction } from '@/app/(site)/checkout/actions'
 
 const LATTE = [{ group: 'Temperature', choice: 'Hot', price: 0 }, { group: 'Sweetness', choice: 'Regular Sugar', price: 0 }, { group: 'Milk', choice: 'Oat Milk', price: 9000 }]
 const latte = { key: 'a', productId: 2003, qty: 2, options: LATTE, note: '', free: false, seenUnitPrice: 51000 }
-const order = (o = {}) => ({ outlet: 'gmp', service: 'dine_in', lines: [latte], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway', idempotencyKey: randomUUID(), ...o })
+const order = (o = {}) => ({ outlet: 'gmp', service: 'dine_in', lines: [latte], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway', idempotencyKey: randomUUID(), seenTotal: 102000, seenPoints: 0, ...o })
 const row = async (uid: string) => (await sql('select * from orders where member_id = $1 order by created_at desc', [uid]))
 
 beforeEach(async () => {
@@ -42,7 +42,7 @@ test('payment cannot start: the order is cancelled and the points come back', as
   await sql("update outlet_products set ingredient_cost = 13500 where outlet_id = 'gmp' and product_id = 2003")
   snap.mockReset().mockRejectedValue(new Error('midtrans snap 500'))
   const free = { ...latte, key: 'f', free: true, qty: 1, seenUnitPrice: 9000 }
-  expect(await placeOrder(order({ lines: [free] }))).toEqual({ ok: false, error: 'payment_unavailable' })
+  expect(await placeOrder(order({ lines: [free], seenTotal: 9000, seenPoints: 45 }))).toEqual({ ok: false, error: 'payment_unavailable' })
   expect(await row(m.id)).toMatchObject([{ status: 'cancelled', points_used: 45, total: 9000 }])
   expect(await balance(m.id)).toMatchObject({ balance: 100 })
   await sql("update outlet_products set ingredient_cost = null where outlet_id = 'gmp' and product_id = 2003")
@@ -53,8 +53,32 @@ test('the promo of today: same numbers in the bag, on the order and in the datab
   const m = await newMember(); me = anon
   expect(await priceBagAction({ outlet: 'gmp', lines: [latte] })).toMatchObject({ promo: { id: p.id, name: 'Christmas' }, promoDiscount: 20400, total: 81600 })
   me = m.who
-  expect(await placeOrder(order({ payment: 'counter' }))).toMatchObject({ ok: true })
+  expect(await placeOrder(order({ payment: 'counter', seenTotal: 81600 }))).toMatchObject({ ok: true })
   expect(await row(m.id)).toMatchObject([{ promo_id: p.id, promo_name: 'Christmas', promo_discount: 20400, total: 81600, status: 'received' }])
+})
+test('the customer never pays more than the screen showed: a promo that ended, a new fee, more points', async () => {
+  const m = await newMember({ points: 100 }); me = m.who
+  const changed = { ok: false, error: 'changed', notices: [] }
+  expect(await placeOrder(order({ seenTotal: 81600 }))).toEqual(changed) // seen with 20% off, which is over now
+  await sql('update settings set service_fee = 5000')
+  expect(await placeOrder(order())).toEqual(changed)
+  await sql('update settings set service_fee = 0')
+  await sql("update outlet_products set ingredient_cost = 15000 where outlet_id = 'gmp' and product_id = 2003")
+  const free = { ...latte, key: 'f', free: true, qty: 1, seenUnitPrice: 9000 }
+  expect(await placeOrder(order({ lines: [free], seenTotal: 9000, seenPoints: 45 }))).toEqual(changed) // 50 points now
+  expect(await row(m.id)).toEqual([])
+  expect(await placeOrder(order({ lines: [free], seenTotal: 9000, seenPoints: 50 }))).toMatchObject({ ok: true })
+  await sql("update outlet_products set ingredient_cost = null where outlet_id = 'gmp' and product_id = 2003")
+})
+test('oat milk is never free by accident: another name keeps its price, an archived one is no longer a choice', async () => {
+  me = (await newMember()).who
+  await sql("update products set name = 'Oat Milk' where id = 2027")
+  expect(await placeOrder(order())).toMatchObject({ ok: true })
+  const cheap = { ...latte, options: LATTE.map((o) => ({ ...o, price: 0 })), seenUnitPrice: 42000 }
+  expect(await placeOrder(order({ lines: [cheap], seenTotal: 84000 }))).toEqual({ ok: false, error: 'bad_options' })
+  await sql('update products set archived = true where id = 2027')
+  expect(await placeOrder(order())).toEqual({ ok: false, error: 'bad_options' })
+  await sql("update products set archived = false, name = 'Oat Milk (Additional)' where id = 2027")
 })
 test('a guest, a sold-out item and an outlet that is switched off', async () => {
   me = anon

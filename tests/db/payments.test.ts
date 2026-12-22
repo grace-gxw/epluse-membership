@@ -34,7 +34,7 @@ async function order(o: { payment?: 'gateway' | 'counter'; points?: number } = {
   const m = await newMember({ points: o.points ?? 0 }); me = m.who
   const [p] = await sql("select price from outlet_products where outlet_id = 'gmp' and product_id = 2048")
   const r = await placeOrder({ outlet: 'gmp', service: 'take_away', lines: [{ ...latte, seenUnitPrice: p.price }], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null,
-    payment: o.payment ?? 'gateway', idempotencyKey: randomUUID() })
+    payment: o.payment ?? 'gateway', idempotencyKey: randomUUID(), seenTotal: p.price, seenPoints: 0 })
   if (!r.ok) throw new Error(r.error)
   const [x] = await sql('select o.id, y.id as pay, o.total from orders o left join payments y on y.order_id = o.id where o.member_id = $1', [m.id])
   return { m, ref: r.ref, id: x.id as string, pay: x.pay as string, total: x.total as number }
@@ -73,6 +73,16 @@ test('refused, ignored, or asked to come back later', async () => {
   says(o, 'settlement', 1)
   expect((await tell(o.pay, 1)).status).toBe(200)
   expect(await status(o)).toMatchObject({ status: 'awaiting_payment' }) // wrong amount: logged, never paid
+})
+test('a refused card is not the end: the customer picks another way to pay in the same window', async () => {
+  const o = await order(); says(o, 'deny')
+  expect((await tell(o.pay, o.total)).status).toBe(200)
+  expect(await loadMyOrder(o.m.id, o.ref)).toMatchObject({ status: 'awaiting_payment', payUrl: 'https://pay/' + o.pay })
+  says(o, 'settlement'); await tell(o.pay, o.total)
+  expect(await status(o)).toEqual({ status: 'received', payment_status: 'paid' })
+  // Nobody tried again: the clean-up ends it.
+  const left = await order(); says(left, 'deny'); await tell(left.pay, left.total); await old(left); await run()
+  expect(await status(left)).toEqual({ status: 'cancelled', payment_status: 'failed' })
 })
 test('the clean-up ends old unpaid orders, also when the payment page was never opened', async () => {
   const never = await order(), expired = await order(), late = await order(), young = await order(), down = await order()
@@ -118,6 +128,29 @@ test('cancelling: before paying yes, but not when the money has just arrived', a
   const counter = await order({ payment: 'counter' })
   expect(await cancelOrder(counter.ref)).toEqual({ ok: true })
   expect(await cancelOrder(counter.ref)).toEqual({ ok: false, error: 'cannot_cancel' })
+})
+test('an order paid with points only: the member may stop it, the points return and no money is owed', async () => {
+  await sql("update outlet_products set ingredient_cost = 13500 where outlet_id = 'gmp' and product_id = 2048")
+  const free = async () => {
+    const m = await newMember({ points: 50 }); me = m.who
+    const r = await placeOrder({ outlet: 'gmp', service: 'take_away', lines: [{ ...latte, free: true }], pickupName: 'Ann', pickupPhone: '081234567890', pickupAt: null, payment: 'gateway',
+      idempotencyKey: randomUUID(), seenTotal: 0, seenPoints: 45 })
+    if (!r.ok) throw new Error(r.error)
+    return { m, ref: r.ref }
+  }
+  const a = await free()
+  expect(await loadMyOrder(a.m.id, a.ref)).toMatchObject({ status: 'received', total: 0, canCancel: true })
+  expect(await cancelOrder(a.ref)).toEqual({ ok: true })
+  expect(await loadMyOrder(a.m.id, a.ref)).toMatchObject({ status: 'cancelled', refundDue: false, canCancel: false })
+  expect(await balance(a.m.id)).toMatchObject({ balance: 50 })
+  await one('anonymize_member', { p_member: a.m.id })
+  // Once the outlet has accepted it, only the outlet can stop it. Nothing is owed then either.
+  const b = await free(), staff = await newStaff('staff', ['gmp']), id = (await loadMyOrder(b.m.id, b.ref))!.id
+  await one('set_order_status', { p_actor: staff.id, p_order: id, p_to: 'confirmed' })
+  expect(await cancelOrder(b.ref)).toEqual({ ok: false, error: 'cannot_cancel' })
+  await one('set_order_status', { p_actor: staff.id, p_order: id, p_to: 'cancelled' })
+  expect(await loadMyOrder(b.m.id, b.ref)).toMatchObject({ status: 'cancelled', refundDue: false })
+  await sql("update outlet_products set ingredient_cost = null where outlet_id = 'gmp' and product_id = 2048")
 })
 test('paid after it was cancelled: the customer sees that a refund is due', async () => {
   const o = await order(); await cancelOrder(o.ref); says(o, 'settlement')

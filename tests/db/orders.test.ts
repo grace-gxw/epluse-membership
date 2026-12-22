@@ -147,7 +147,7 @@ test('who may move an order', async () => {
   const counter = await create(payload(m.id, { payment_method: 'counter' }))
   expect(await codeOf(move(m.id, counter.id, 'cancelled'))).toBe('ok')
 })
-test('two staff press different buttons at once: one wins', async () => {
+test('two staff press the same button at once: one wins', async () => {
   const m = await newMember(), s = await newStaff('staff', ['gmp']), o = await create(payload(m.id, { payment_method: 'counter' }))
   const r = await Promise.all([codeOf(move(s.id, o.id, 'confirmed')), codeOf(move(s.id, o.id, 'confirmed'))])
   expect(r.sort()).toEqual(['invalid_transition', 'ok'])
@@ -199,6 +199,12 @@ test('an account with an open order cannot be erased; afterwards its orders no l
   await rpc('anonymize_member', { p_member: m.id })
   expect(await fresh(o.id)).toMatchObject({ pickup_name: '', pickup_phone: '', total: 87000 })
   expect((await sql('select note from public.order_items where order_id = $1', [o.id]))[0].note).toBe('')
+  // What Midtrans told us can name the customer too.
+  const n = await newMember(), g = await create(payload(n.id))
+  await pay(g.id, 'paid', 87000); await steps(s.id, g.id, 'confirmed', 'preparing', 'ready', 'completed')
+  expect((await payment(g.id)).last_notification).not.toBeNull()
+  await rpc('anonymize_member', { p_member: n.id })
+  expect(await payment(g.id)).toMatchObject({ status: 'paid', last_notification: null })
 })
 test('a bank takes a settled payment back: the order shows unpaid and cannot be completed', async () => {
   const m = await newMember(), s = await newStaff('staff', ['gmp']), o = await create(payload(m.id))

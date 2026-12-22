@@ -42,7 +42,8 @@ export function prepareOrder(input: z.infer<typeof PlaceOrderSchema>, cat: Outle
 
   const priced = priceBag(lines, cat.items, { fee: cat.settings.serviceFee, divisor: cat.settings.pointsDivisor, isMember: true, promos: cat.promos })
   notices.push(...priced.notices)
-  if (notices.length) return { ok: false, error: 'changed', notices }
+  // Also without a notice the amount can differ: a promo that ended at midnight, a new service fee, another points price.
+  if (notices.length || priced.total !== input.seenTotal || priced.pointsUsed !== input.seenPoints) return { ok: false, error: 'changed', notices }
   if (priced.pointsUsed > balance) return { ok: false, error: 'insufficient_points' }
 
   return {

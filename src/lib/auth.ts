@@ -18,7 +18,8 @@ export function safeNext(next: string | null | undefined): string {
 export function memberGate(user: { id: string; phone?: string } | null, member: Member | null): Gate {
   if (!user) return { kind: 'anon' }
   if (member) return { kind: 'member', member }
-  return { kind: 'needs_profile', userId: user.id, phone: normalizePhone(user.phone ?? '') ?? '' }
+  // Supabase keeps the full international number, but without the plus sign.
+  return { kind: 'needs_profile', userId: user.id, phone: normalizePhone('+' + (user.phone ?? '').replace('+', '')) ?? '' }
 }
 
 export function canUseOutlet(s: Staff, outlet: string): boolean {
