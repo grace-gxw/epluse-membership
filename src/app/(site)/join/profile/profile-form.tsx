@@ -5,17 +5,17 @@ import { profileAction } from './actions'
 export function ProfileForm({ next }: { next: string }) {
   const [s, action, pending] = useActionState(profileAction, {} as { error?: string })
   return (
-    <main>
-      <h1>Your details</h1>
-      <form action={action}>
+    <div className="wrap pgx acc ac-narrow">
+      <h1 className="sf">Your details</h1>
+      <form className="ac-form" action={action}>
         <input type="hidden" name="next" value={next} />
-        <label>Name <input name="name" required minLength={2} autoComplete="name" /></label>
-        <label>Email (optional) <input name="email" type="email" autoComplete="email" /></label>
-        <label>Birthday (optional) <input name="birthday" type="date" /></label>
-        <label><input name="consent" type="checkbox" required /> I agree to the <a href="/privacy">privacy policy</a></label>
-        {s.error && <p role="alert">{s.error}</p>}
-        <button disabled={pending}>Save</button>
+        <label>Name<input className="inp" name="name" required minLength={2} maxLength={60} autoComplete="name" /></label>
+        <label>Email <small>Optional</small><input className="inp" name="email" type="email" maxLength={200} autoComplete="email" /></label>
+        <label>Birthday <small>Optional. For your birthday reward.</small><input className="inp" name="birthday" type="date" min="1900-01-01" autoComplete="bday" /></label>
+        <label className="ac-check"><input name="consent" type="checkbox" required /><span>I agree to the <a href="/privacy" target="_blank">privacy policy</a></span></label>
+        {s.error && <p className="ac-msg bad" role="alert">{s.error}</p>}
+        <button className="btn" disabled={pending}>Get my pass</button>
       </form>
-    </main>
+    </div>
   )
 }

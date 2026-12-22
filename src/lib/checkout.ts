@@ -7,14 +7,14 @@ export type PlaceResult = { ok: true; ref: string; redirectUrl?: string } | { ok
 
 /** What a result asks the page to do. */
 export type Outcome =
-  | { kind: 'redirect'; url: string }
+  | { kind: 'redirect'; url: string; ref: string }
   | { kind: 'done'; ref: string }
   | { kind: 'changed'; notices: Notice[] }
   | { kind: 'login' }
   | { kind: 'error'; message: string }
 
 export function outcomeOf(r: PlaceResult, payment: 'gateway' | 'counter'): Outcome {
-  if (r.ok) return payment === 'gateway' && r.redirectUrl ? { kind: 'redirect', url: r.redirectUrl } : { kind: 'done', ref: r.ref }
+  if (r.ok) return payment === 'gateway' && r.redirectUrl ? { kind: 'redirect', url: r.redirectUrl, ref: r.ref } : { kind: 'done', ref: r.ref }
   if (r.error === 'changed') return { kind: 'changed', notices: r.notices ?? [] }
   if (r.error === 'login') return { kind: 'login' }
   return { kind: 'error', message: errorMessage(r.error) }

@@ -57,7 +57,8 @@ export async function loadMyOrder(userId: string, ref: string): Promise<(Order &
   const read = async () => {
     // The number has no year in it, so an old order can carry the same one: the newest is meant.
     const { data, error } = await sb.from('orders').select(`${ORDER_COLUMNS}, events:order_events(status, at)`).eq('member_id', userId).eq('ref', ref)
-      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+      // The signal is for Next.js: without one it answers the second read of a page with what the first one got.
+      .order('created_at', { ascending: false }).limit(1).abortSignal(AbortSignal.timeout(10_000)).maybeSingle()
     if (error) throw new Error(error.message)
     return data
   }

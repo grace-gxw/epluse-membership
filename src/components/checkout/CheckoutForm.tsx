@@ -48,9 +48,9 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
   // The idempotency key belongs to one bag: any change to it ends the key.
   const sig = JSON.stringify(bag.lines)
   useEffect(() => { sigNow.current = sig; key.current = keyAfter(key.current, 'bag-changed') }, [sig])
-  // Back or the browser's cache can restore this page after a payment redirect: the button must work again.
+  // The browser can bring this page back from its cache. After a payment redirect the address is already the order's: load that instead.
   useEffect(() => {
-    const back = (e: PageTransitionEvent) => { if (e.persisted) setPending(false) }
+    const back = (e: PageTransitionEvent) => { if (!e.persisted) return; if (location.pathname === '/checkout') setPending(false); else location.reload() }
     window.addEventListener('pageshow', back)
     return () => window.removeEventListener('pageshow', back)
   }, [])
@@ -86,7 +86,14 @@ export function CheckoutForm({ fileMode, profile }: { fileMode: boolean; profile
     }
     key.current = keyAfter(k, 'responded')
     const o = outcomeOf(r, pay)
-    if (o.kind === 'redirect') { window.location.assign(o.url); return }
+    if (o.kind === 'redirect') {
+      // The order exists now. The bag has done its work, and Back from the payment page leads to the order, not to a second checkout.
+      setLeaving(true)
+      dispatch({ type: 'clear' })
+      window.history.replaceState(null, '', '/orders/' + o.ref)
+      window.location.assign(o.url)
+      return
+    }
     if (o.kind === 'done') { setLeaving(true); dispatch({ type: 'clear' }); router.push('/orders/' + o.ref); return }
     if (o.kind === 'login') { router.push(`/join?next=${encodeURIComponent('/checkout')}`); return }
     if (o.kind === 'changed') { d.refuse(o.notices); setErr(errorMessage('changed')) }

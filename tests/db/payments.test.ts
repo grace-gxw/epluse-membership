@@ -8,7 +8,7 @@ import { anon, balance, newMember, newStaff, one, sql, type Who } from './helper
 let me: Who = anon
 const bank = new Map<string, Record<string, string> | 'down'>()
 vi.mock('@/lib/supabase/admin', async () => ({ supabaseAdmin: (await import('./api')).api() }))
-vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => api(me) }))
+vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => api(me, { page: true }) }))
 vi.mock('next/navigation', async (o) => ({ ...(await o<object>()), redirect: (to: string) => { throw new Error('redirect ' + to) } }))
 import { placeOrder } from '@/app/(site)/checkout/actions'
 import { cancelOrder } from '@/app/(site)/orders/actions'

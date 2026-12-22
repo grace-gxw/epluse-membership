@@ -12,6 +12,7 @@ import { TabBar } from '@/components/site/TabBar'
 import '@/styles/prototype/luwak.css'
 import '@/styles/prototype/base.css'
 import '@/styles/prototype/refinements.css'
+import '@/styles/member.css'
 
 export const metadata: Metadata = {
   title: 'E+E Members Club',

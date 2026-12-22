@@ -32,7 +32,7 @@ describe('key after a call that threw', () => {
 describe('what a placeOrder result does', () => {
   const notice: Notice = { kind: 'sold_out', productId: 1, name: 'Latte' }
   test('gateway with a redirect URL goes to the payment page', () => {
-    expect(outcomeOf({ ok: true, ref: 'EE-GMP-1216-001', redirectUrl: 'https://pay.test/x' }, 'gateway')).toEqual({ kind: 'redirect', url: 'https://pay.test/x' })
+    expect(outcomeOf({ ok: true, ref: 'EE-GMP-1216-001', redirectUrl: 'https://pay.test/x' }, 'gateway')).toEqual({ kind: 'redirect', url: 'https://pay.test/x', ref: 'EE-GMP-1216-001' })
   })
   test('gateway without a URL, and counter, go to the order', () => {
     expect(outcomeOf({ ok: true, ref: 'R1' }, 'gateway')).toEqual({ kind: 'done', ref: 'R1' })

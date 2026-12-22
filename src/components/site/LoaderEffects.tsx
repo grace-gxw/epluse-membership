@@ -5,6 +5,7 @@ import { heroIn, useReveal } from '@/lib/motion'
 const R = [112, 84, 56], W = [1.3, 1.95, 2.6], A0 = [-2.2, 0.4, 2.6]
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 const cl = (x: number) => Math.max(0, Math.min(1, x))
+let intro: boolean | null = null
 
 /** Opening sequence: once per visit, skippable, never under reduced motion, over by 2.9 s. Also runs the reveal observer. */
 export function LoaderEffects() {
@@ -12,6 +13,9 @@ export function LoaderEffects() {
   useEffect(() => {
     const l = document.getElementById('ld')
     if (!l) return
+    // The inline script normally hides it. It does not run when the page is drawn in the browser, as a "not found" page is.
+    intro ??= !sessionStorage.getItem('ee_intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!intro) l.className = 'ld-q x'
     if (l.classList.contains('ld-q')) { heroIn(); return }
     sessionStorage.setItem('ee_intro', '1')
     const dots = [...l.querySelectorAll<HTMLElement>('.oi-d')]

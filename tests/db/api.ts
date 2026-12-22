@@ -109,7 +109,7 @@ async function otherServices(req: Request, path: string): Promise<Response> {
   return Response.json({ id: user })
 }
 
-async function handle(who: Who, req: Request): Promise<Response> {
+export async function handle(who: Who, req: Request): Promise<Response> {
   const u = new URL(req.url)
   if (!u.pathname.startsWith('/rest/v1/')) return otherServices(req, u.pathname)
   const table = u.pathname.replace('/rest/v1/', ''), q = u.searchParams
@@ -151,11 +151,18 @@ async function handle(who: Who, req: Request): Promise<Response> {
   }
 }
 
-/** The real supabase-js client, talking to the test database as this caller. */
-export function api(who: Who = server) {
+/** The real supabase-js client, talking to the test database as this caller. `page`: like Next.js while it renders a page, the same GET twice gives the first answer again, unless it has a signal. */
+export function api(who: Who = server, o: { page?: boolean } = {}) {
+  const seen = new Map<string, Promise<Response>>()
+  const call = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init)
+    if (!o.page || req.method !== 'GET' || init?.signal) return handle(who, req)
+    if (!seen.has(req.url)) seen.set(req.url, handle(who, req))
+    return (await seen.get(req.url)!).clone()
+  }
   const sb = createClient<Db>('http://api.test', 'key', {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: (async (input: RequestInfo | URL, init?: RequestInit) => handle(who, new Request(input, init))) as typeof fetch },
+    global: { fetch: call as typeof fetch },
   })
   // Who is signed in comes from the auth server, which is not here either.
   sb.auth.getUser = (async () => ({ data: { user: who.uid ? { id: who.uid } : null }, error: null })) as unknown as typeof sb.auth.getUser

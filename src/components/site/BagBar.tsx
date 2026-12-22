@@ -10,7 +10,8 @@ export function BagBar({ outlets }: { outlets: OutletName[] }) {
   const router = useRouter()
   const [bag] = useBag()
   const n = bagCount(bag.lines)
-  const show = n > 0 && path !== '/bag' && path !== '/checkout'
+  // It belongs where you choose things. On the account pages it only covers what you came to read.
+  const show = n > 0 && !/^\/(bag|checkout|orders|card|join|privacy|me$|me\/profile)/.test(path)
   useEffect(() => {
     document.body.classList.toggle('has-bb', show)
     return () => document.body.classList.remove('has-bb')

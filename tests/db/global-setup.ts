@@ -14,8 +14,8 @@ const freePort = () => new Promise<number>((ok) => {
 const root = new URL('../../supabase/', import.meta.url)
 
 /** A throwaway Postgres 17 with every migration and the seed applied. */
-export async function startDb() {
-  const dir = mkdtempSync(join(tmpdir(), 'ee-pg-'))
+export async function startDb(name = 'ee-pg-') {
+  const dir = mkdtempSync(join(tmpdir(), name))
   const port = await freePort()
   const pg = new EmbeddedPostgres({ databaseDir: join(dir, 'data'), user: 'supabase_admin', password: 'postgres', port, persistent: true,
     initdbFlags: ['--encoding=UTF8', '--locale=C'], postgresFlags: ['-c', 'timezone=UTC'], onLog: () => {}, onError: () => {} })
