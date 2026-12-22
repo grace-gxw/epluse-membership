@@ -22,7 +22,7 @@ export default defineConfig({
           name: 'db',
           include: ['tests/db/**/*.test.ts'],
           environment: 'node',
-          fileParallelism: false,
+          maxWorkers: 4,
           globalSetup: 'tests/db/global-setup.ts',
         },
       },

@@ -22,6 +22,30 @@ const messages: Record<string, string> = {
   already_claimed: 'You have already claimed this.',
   invalid_transition: 'This order cannot move to that status.',
   amount_mismatch: 'The payment amount does not match the order.',
+  cannot_cancel: 'This order is already paid or being made, so it can no longer be cancelled here. Ask at the counter.',
+  not_paid: 'This order is not paid yet.',
+  not_found: 'We could not find that.',
+  bad_profile: 'Check your name, email and birthday.',
+  phone_taken: 'This phone number already belongs to another member.',
+  phone_required: 'This account has no phone number.',
+  request_expired: 'This code is too old. Make a new one.',
+  open_orders: 'This member still has an open order.',
+  name_taken: 'That name is already used.',
+  note_required: 'Add a reason.',
+  category_not_empty: 'Move the items out of this category first.',
+  bad_file: 'Use a WebP, PNG or JPEG picture of at most 2 MB.',
+  email_taken: 'This email already has an account.',
+  own_account: 'You cannot switch off or demote your own account.',
+}
+
+/** What a server action answers. */
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
+
+/** Turns a database error into an answer. Our functions raise a known code; anything else is logged and stays on the server. */
+export function failed(e: { message: string; code?: string }): { ok: false; error: string } {
+  if (Object.hasOwn(messages, e.message)) return { ok: false, error: e.message }
+  console.error('database error', e.code, e.message)
+  return { ok: false, error: 'unknown' }
 }
 
 export function errorMessage(code: string): string {

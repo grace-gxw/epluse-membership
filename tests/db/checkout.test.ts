@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 vi.hoisted(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://api.test'; process.env.NEXT_PUBLIC_SITE_URL = 'https://ee.test' })
 import { api } from './api'
 import { anon, balance, newMember, sql, type Who } from './helpers'
@@ -21,9 +21,6 @@ beforeEach(async () => {
   snap.mockReset().mockImplementation(async () => { await new Promise((r) => setTimeout(r, 30)); return { token: 'tok', redirectUrl: 'https://pay/' + randomUUID() } })
   await sql('update promos set active = false')
 })
-
-// The files share one database: leave only the seeded promos on.
-afterAll(async () => { await sql('update promos set active = (id <= 3)') })
 
 test('a gateway order: stored as priced, one payment with its link', async () => {
   const m = await newMember(); me = m.who

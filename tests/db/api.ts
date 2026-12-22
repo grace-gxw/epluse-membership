@@ -92,8 +92,14 @@ async function callFunction(who: Who, name: string, args: Record<string, unknown
 async function handle(who: Who, req: Request): Promise<Response> {
   const u = new URL(req.url), table = u.pathname.replace('/rest/v1/', ''), q = u.searchParams
   const reply = (status: number, body: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  // .single() and .maybeSingle() ask for one object instead of a list.
+  const answer = (rows: unknown[]) => (!req.headers.get('accept')?.includes('vnd.pgrst.object') ? reply(200, rows) : rows.length === 1 ? reply(200, rows[0])
+    : reply(406, { code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object', details: `The result contains ${rows.length} rows`, hint: null }))
   try {
-    if (table.startsWith('rpc/')) return reply(200, await callFunction(who, table.slice(4), JSON.parse((await req.text()) || '{}')))
+    if (table.startsWith('rpc/')) {
+      const r = await callFunction(who, table.slice(4), JSON.parse((await req.text()) || '{}'))
+      return Array.isArray(r) ? answer(r) : reply(200, r)
+    }
     const params: unknown[] = [], cols = q.has('select') ? parseSelect(q.get('select')!) : [{ name: '*' }], body = req.method === 'POST' || req.method === 'PATCH' ? await req.json() : null
     const back = (req.headers.get('prefer') ?? '').includes('return=representation')
     let text: string
@@ -115,11 +121,7 @@ async function handle(who: Who, req: Request): Promise<Response> {
     // Everything goes through json, like PostgREST: dates and times arrive as text.
     const rows = req.method === 'GET' || back
       ? (await as(who, `with x as (${text}) select row_to_json(x) as j from x`, params)).map((r) => r.j) : (await as(who, text, params), undefined)
-    if (rows && req.headers.get('accept')?.includes('vnd.pgrst.object')) {
-      if (rows.length !== 1) return reply(406, { code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object', details: `The result contains ${rows.length} rows`, hint: null })
-      return reply(200, rows[0])
-    }
-    return reply(rows ? 200 : 204, rows)
+    return rows ? answer(rows) : reply(204, undefined)
   } catch (e) {
     const err = e as Error & { code?: string }
     if (!err.code) throw e

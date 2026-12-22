@@ -3,12 +3,10 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { fileMode } from '@/lib/file-data'
 import { getMember, safeNext } from '@/lib/auth'
+import { ProfileSchema } from '@/lib/schemas'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
-const schema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters'),
-  email: z.string().trim().regex(/^\S+@\S+\.\S+$/, 'Enter a valid email').or(z.literal('')),
-  birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').or(z.literal('')),
+const schema = ProfileSchema.extend({
   consent: z.literal('on', 'Please accept the privacy policy to continue'),
 })
 

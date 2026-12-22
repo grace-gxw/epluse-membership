@@ -1,11 +1,18 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { Pool, types } from 'pg'
+import { Client, Pool, types } from 'pg'
 import { afterAll, inject } from 'vitest'
 
 types.setTypeParser(20, Number) // bigint counts
 types.setTypeParser(1082, (s) => s) // dates stay 'YYYY-MM-DD'
 
-const base = { ...inject('db'), password: 'postgres', database: 'postgres', max: 6 }
+// Every test file works in its own copy of the migrated and seeded database, so files can run at the same time.
+const database = 'test_' + randomUUID().replaceAll('-', '')
+const boss = new Client({ ...inject('db'), user: 'supabase_admin', password: 'postgres', database: 'template1' })
+await boss.connect()
+await boss.query(`create database ${database} template postgres`)
+await boss.end()
+
+const base = { ...inject('db'), password: 'postgres', database, max: 6 }
 const owner = new Pool({ ...base, user: 'postgres' })
 const api = new Pool({ ...base, user: 'authenticator' })
 afterAll(async () => { await owner.end(); await api.end() })

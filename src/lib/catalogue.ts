@@ -32,14 +32,15 @@ function loadFromFile(outlet: string, offers: Offers): OutletCatalogue {
 type Offers = ReturnType<typeof runningPromos>
 
 function buildMaps(rows: Row[], discount: Map<number, number>) {
-  const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')?.price ?? 0
+  const oat = rows.find((r) => r.product.name === 'Oat Milk (Additional)')
+  const milks = (g: OptionGroup): OptionGroup => (g.name === 'Milk' && oat && !oat.available ? { ...g, choices: g.choices.filter((c) => c.name !== 'Oat Milk') } : g)
   const items = new Map<number, CatalogueItem>()
   const groups = new Map<number, OptionGroup[]>()
   for (const r of rows) {
     const id = r.product.id
     items.set(id, { id, name: r.product.name, price: r.price, available: r.available, archived: r.product.archived,
       orderable: r.product.kind !== 'display', ingredientCost: r.ingredient_cost, memberDiscount: discount.get(id) ?? 0 })
-    const drink = r.product.kind === 'drink' && r.product.drink_profile ? drinkGroups(r.product.drink_profile, oat) : []
+    const drink = r.product.kind === 'drink' && r.product.drink_profile ? drinkGroups(r.product.drink_profile, oat?.price ?? 0).map(milks) : []
     const names = new Set(drink.map((g) => g.name))
     const staff = OptionGroupsSchema.safeParse(r.product.option_groups ?? [])
     groups.set(id, [...drink, ...(staff.success ? staff.data.filter((g) => !names.has(g.name)) : [])])

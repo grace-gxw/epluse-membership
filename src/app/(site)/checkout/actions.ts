@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { fileMode } from '@/lib/file-data'
 import { getMember } from '@/lib/auth'
+import { failed } from '@/lib/errors'
 import { loadOutletCatalogue } from '@/lib/catalogue'
 import { snapCreate } from '@/lib/midtrans'
 import { prepareOrder } from '@/lib/order'
@@ -33,7 +34,7 @@ export async function placeOrder(input: unknown): Promise<Result> {
 
   // A retry with the same key must return the stored order, before any pre-check sees changed state (held points, closed outlet).
   const existing = await supabaseAdmin.from('orders').select('id, ref, status').eq('member_id', gate.member.userId).eq('idempotency_key', i.idempotencyKey).maybeSingle()
-  if (existing.error) return { ok: false, error: existing.error.message }
+  if (existing.error) return failed(existing.error)
   if (existing.data) {
     const o = existing.data as { id: string; ref: string; status: string }
     if (o.status !== 'awaiting_payment') return { ok: true, ref: o.ref }
@@ -44,14 +45,14 @@ export async function placeOrder(input: unknown): Promise<Result> {
   // Prices come from the database only; the client's seenUnitPrice just detects changes.
   const cat = await loadOutletCatalogue(i.outlet, true)
   const bal = await supabaseAdmin.rpc('member_balance', { p_member: gate.member.userId })
-  if (bal.error) return { ok: false, error: bal.error.message }
+  if (bal.error) return failed(bal.error)
   const balance = (bal.data as { balance: number }[] | null)?.[0]?.balance ?? 0
 
   const prep = prepareOrder(i, cat, gate.member, balance, new Date())
   if (!prep.ok) return prep
 
   const created = await supabaseAdmin.rpc('create_order', { p: prep.payload })
-  if (created.error) return { ok: false, error: created.error.message }
+  if (created.error) return failed(created.error)
   const order = created.data as { id: string; ref: string; status: string }
   if (i.payment !== 'gateway' || prep.payload.total <= 0 || order.status !== 'awaiting_payment') return { ok: true, ref: order.ref }
 

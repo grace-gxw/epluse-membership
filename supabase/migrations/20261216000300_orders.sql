@@ -154,7 +154,7 @@ create function private.tier_name(p_lifetime int) returns text language sql stab
   select t ->> 0 from public.settings s, jsonb_array_elements(s.tiers) t where (t ->> 1)::int <= p_lifetime order by (t ->> 1)::int desc limit 1
 $$;
 
--- Outlet staff follow the steps on the board. A member may only cancel an order that is not paid yet.
+-- Outlet staff follow the steps on the board; only management records a refund. A member may only cancel an order that is not paid yet.
 create function public.set_order_status(p_actor uuid, p_order uuid, p_to text, p_receipt_no text default null) returns public.orders
 language plpgsql security definer set search_path = '' as $$
 declare o public.orders; v_staff boolean; v_earned int;
@@ -162,6 +162,7 @@ begin
   select * into o from public.orders x where x.id = p_order for update;
   if not found then raise exception 'not_found'; end if;
   v_staff := private.staff_has_outlet(p_actor, o.outlet_id);
+  if p_to = 'refunded' and not private.is_admin(p_actor) then raise exception 'forbidden'; end if; -- money back is for management
 
   if v_staff and (
        (o.status, p_to) in (('received', 'confirmed'), ('confirmed', 'preparing'), ('preparing', 'ready'), ('ready', 'completed'), ('completed', 'refunded'))

@@ -35,12 +35,16 @@ export function verifySignature(
   return want.length === got.length && timingSafeEqual(want, got)
 }
 
-export async function getStatus(paymentId: string) {
-  const res = await fetch(apiUrl(paymentId), { headers: { Authorization: auth(), Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`midtrans status ${res.status}`)
-  return (await res.json()) as {
-    transaction_status: string; fraud_status?: string; gross_amount: string; transaction_id: string; payment_type: string
-  }
+export type MidtransStatus = { transaction_status: string; fraud_status?: string; gross_amount: string; transaction_id?: string; payment_type?: string }
+
+/** Null when Midtrans has no such transaction: the link was made, but the customer never picked a way to pay. */
+export async function getStatus(paymentId: string): Promise<MidtransStatus | null> {
+  const res = await fetch(apiUrl(paymentId), { headers: { Authorization: auth(), Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) })
+  // "Not found" is written in the body, and the HTTP status may still be 200.
+  const body = (await res.json().catch(() => null)) as (Partial<MidtransStatus> & { status_code?: string }) | null
+  if (res.status === 404 || body?.status_code === '404') return null
+  if (!res.ok || !body?.transaction_status || !body.gross_amount) throw new Error(`midtrans status ${res.status} ${body?.status_code ?? ''}`)
+  return body as MidtransStatus
 }
 
 export function mapStatus(s: { transaction_status: string; fraud_status?: string }): PayStatus {

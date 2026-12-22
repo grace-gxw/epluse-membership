@@ -22,6 +22,16 @@ export const OptionGroupsSchema = z.array(z.object({
   choices: z.array(z.object({ name: z.string(), price: z.number().int().min(0) })),
 }))
 
+const day = (s: string) => { const d = new Date(s + 'T00:00:00Z'); return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s) }
+
+/** What a member may say about themselves. Email and birthday may stay empty. */
+export const ProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(60),
+  email: z.string().trim().max(200).regex(/^\S+@\S+\.\S+$/, 'Enter a valid email').or(z.literal('')),
+  birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date')
+    .refine((s) => day(s) && s >= '1900-01-01' && s <= new Date().toISOString().slice(0, 10), 'Enter a valid date').or(z.literal('')),
+})
+
 export const PlaceOrderSchema = z.object({
   outlet: OutletId,
   service: z.enum(['dine_in', 'take_away']),

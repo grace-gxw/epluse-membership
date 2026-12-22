@@ -77,6 +77,17 @@ test('a running promo is worked out by the server and shown in the bag', async (
   await placeOrder(input)
   expect(rpc).toHaveBeenCalledWith('create_order', { p: expect.objectContaining({ promo_id: 1, promo_discount: 8400, total: 33600, service: 'take_away' }) })
 })
+test('oat milk sold out at this outlet: the choice is gone from every drink', async () => {
+  const drink = (available: boolean) => ({ data: [
+    { price: 9000, available, ingredient_cost: null, product: { id: 2027, name: 'Oat Milk (Additional)', kind: 'food', archived: false, drink_profile: null, option_groups: [] } },
+    { price: 42000, available: true, ingredient_cost: null, product: { id: 2002, name: 'Latte', kind: 'drink', archived: false, drink_profile: { temps: 'hot', sugar: false, ice: false, milk: true }, option_groups: [] } }], error: null })
+  const oat = { ...line, options: [{ group: 'Milk', choice: 'Oat Milk', price: 9000 }], seenUnitPrice: 51000 }
+  tables['cat:outlet_products'] = drink(true)
+  expect(await placeOrder({ ...input, lines: [oat] })).toMatchObject({ ok: true })
+  tables['cat:outlet_products'] = drink(false)
+  expect(await placeOrder({ ...input, lines: [oat] })).toEqual({ ok: false, error: 'bad_options' })
+  expect(await placeOrder({ ...input, lines: [{ ...oat, options: [{ group: 'Milk', choice: 'Regular Milk', price: 0 }], seenUnitPrice: 42000 }] })).toMatchObject({ ok: true })
+})
 test('counter: no snapCreate', async () => {
   rpc.mockImplementation(async (fn: string) => fn === 'member_balance' ? { data: [{ balance: 0 }], error: null } : { data: { id: 'o1', ref: 'R', status: 'received' }, error: null })
   expect(await placeOrder({ ...input, payment: 'counter' })).toEqual({ ok: true, ref: 'R' })

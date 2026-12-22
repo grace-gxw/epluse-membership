@@ -10,7 +10,7 @@ import { POST } from '@/app/api/payments/midtrans/notify/route'
 const key = 'SB-Mid-server-test'
 const sign = (id: string, code: string, amt: string) =>
   createHash('sha512').update(id + code + amt + key).digest('hex')
-const sig = sign('pay-1', '200', '87000.00')
+const sig = sign('3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b', '200', '87000.00')
 
 const req = (body: unknown) =>
   new Request('http://x/api/payments/midtrans/notify', {
@@ -18,7 +18,7 @@ const req = (body: unknown) =>
     body: typeof body === 'string' ? body : JSON.stringify(body),
   })
 const note = (over: Record<string, string> = {}) => ({
-  order_id: 'pay-1', status_code: '200', gross_amount: '87000.00', signature_key: sig, ...over,
+  order_id: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b', status_code: '200', gross_amount: '87000.00', signature_key: sig, ...over,
 })
 
 beforeEach(() => {
@@ -61,7 +61,7 @@ test('valid settlement -> apply_payment, 200', async () => {
   const res = await POST(req(note()))
   expect(res.status).toBe(200)
   expect(rpc).toHaveBeenCalledWith('apply_payment', expect.objectContaining({
-    p_payment: 'pay-1', p_status: 'paid', p_amount: 87000, p_transaction_id: 'tx-1', p_payment_type: 'qris',
+    p_payment: '3f1b2c4e-5a6d-4e8f-9a0b-1c2d3e4f5a6b', p_status: 'paid', p_amount: 87000, p_transaction_id: 'tx-1', p_payment_type: 'qris',
   }))
 })
 
@@ -78,13 +78,13 @@ test('not_found -> 404', async () => {
   expect((await POST(req(note()))).status).toBe(404)
 })
 
-test('other rpc error -> 500', async () => {
+test('other rpc error -> 503, so Midtrans tries again', async () => {
   rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
-  expect((await POST(req(note()))).status).toBe(500)
+  expect((await POST(req(note()))).status).toBe(503)
 })
 
-test('getStatus failure -> 500', async () => {
+test('getStatus failure -> 503', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 502 })))
-  expect((await POST(req(note()))).status).toBe(500)
+  expect((await POST(req(note()))).status).toBe(503)
   expect(rpc).not.toHaveBeenCalled()
 })
