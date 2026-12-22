@@ -15,10 +15,9 @@ const ok = <T>(r: { data: T | null; error: { message: string } | null }): T => {
 
 // ---- orders ----
 
-const OFFICE_ORDER = `${ORDER_COLUMNS}, pickup_phone, updated_at, member:members(code)` as const
-export type OfficeOrder = Order & { pickupPhone: string; memberCode: string; updatedAt: string }
-const toOffice = (r: OrderRow & { pickup_phone: string; updated_at: string; member: { code: string } }): OfficeOrder =>
-  ({ ...toOrder(r), pickupPhone: r.pickup_phone, memberCode: r.member.code, updatedAt: r.updated_at })
+const OFFICE_ORDER = `${ORDER_COLUMNS}, pickup_phone` as const
+export type OfficeOrder = Order & { pickupPhone: string }
+const toOffice = (r: OrderRow & { pickup_phone: string }): OfficeOrder => ({ ...toOrder(r), pickupPhone: r.pickup_phone })
 const OPEN = ['received', 'confirmed', 'preparing', 'ready']
 
 /** The live board of one outlet: open orders, oldest first, and what is sold out there. */
@@ -56,9 +55,11 @@ export async function loadAllOrders(f: { outlet: string | null; show: OrderFilte
   if (f.show === 'completed') q = q.eq('status', 'completed')
   if (f.show === 'refund_due') q = q.eq('status', 'cancelled').eq('payment_status', 'paid')
   if (f.before) q = q.lt('created_at', f.before)
+  let owed = supabaseAdmin.from('orders').select('id').eq('status', 'cancelled').eq('payment_status', 'paid')
+  if (f.outlet) owed = owed.eq('outlet_id', f.outlet)
   const [orders, due] = await Promise.all([
     q.order('created_at', { ascending: false }).limit(f.size ?? 50),
-    supabaseAdmin.from('orders').select('id').eq('status', 'cancelled').eq('payment_status', 'paid').limit(1000)])
+    owed.limit(1000)])
   return { orders: ok(orders).map(toOffice), refundDue: ok(due).length }
 }
 
@@ -100,14 +101,14 @@ export type CatalogueItem = {
   id: number; name: string; categoryId: number; kind: 'drink' | 'food' | 'display'; description: string | null; image: string | null; photoChecked: boolean; sku: string | null; prepMinutes: number | null
   drinkProfile: DrinkProfile | null; options: OptionGroup[]; pairId: number | null; archived: boolean; price: number | null; available: boolean; cost: number | null; points: number | null
 }
-export type CatalogueData = { products: CatalogueItem[]; categories: { id: number; name: string; items: number }[]; divisor: number }
+export type CatalogueData = { products: CatalogueItem[]; categories: { id: number; name: string; hidden: boolean; items: number }[]; divisor: number }
 /** Management: every item, archived ones included, with its price, stock and ingredient cost at one outlet. */
 export async function loadCatalogue(outlet: string): Promise<CatalogueData> {
   await requireStaff({ admin: true })
   const [products, here, categories, s] = await Promise.all([
     supabaseAdmin.from('products').select('id, name, category_id, kind, description, image_path, photo_checked, sku, prep_minutes, drink_profile, option_groups, pair_product_id, archived').order('id'),
     supabaseAdmin.from('outlet_products').select('product_id, price, available, ingredient_cost').eq('outlet_id', outlet),
-    supabaseAdmin.from('categories').select('id, name').order('sort').order('id'),
+    supabaseAdmin.from('categories').select('id, name, hidden').order('sort').order('id'),
     supabaseAdmin.from('settings').select('points_divisor').single()])
   const at = new Map(ok(here).map((r) => [r.product_id, r])), divisor = ok(s).points_divisor
   const list = ok(products).map((p): CatalogueItem => {

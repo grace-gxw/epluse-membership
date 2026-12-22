@@ -14,6 +14,7 @@ import * as stamp from '@/app/(staff)/staff/stamp/actions'
 import * as catalogue from '@/app/(staff)/staff/catalogue/actions'
 import * as promos from '@/app/(staff)/staff/promos/actions'
 import * as settings from '@/app/(staff)/staff/settings/actions'
+import { loadMenuPage } from '@/lib/menu-data'
 import * as data from '@/lib/office-data'
 import { redemptionQr } from '@/lib/qr'
 
@@ -36,7 +37,7 @@ test('every action and every read is refused without the right account', async (
     () => stamp.redeemFreeDrink(id, 'gmp'), () => stamp.confirmRedemption(id), () => data.loadBoard('gmp'), () => data.loadOutletHistory('gmp'), () => data.loadStock('gmp')]
   const forBoss: (() => Promise<unknown>)[] = [() => catalogue.saveProduct({}), () => catalogue.setPrice(['gmp'], [LATTE], 1), () => catalogue.setCost(['gmp'], [LATTE], 1), () => catalogue.archiveProducts([LATTE], true),
     () => catalogue.moveProducts([LATTE], 1), () => catalogue.uploadPhoto(LATTE, new FormData()), () => catalogue.importProducts(''), () => catalogue.addCategory('X'), () => catalogue.renameCategory(1, 'X'),
-    () => catalogue.moveCategory(1, 'up'), () => catalogue.deleteCategory(1), () => promos.savePromo({}), () => promos.setPromoActive(1, false), () => promos.uploadBanner(new FormData()), () => settings.saveSettings({}),
+    () => catalogue.moveCategory(1), () => catalogue.hideCategory(1, true), () => catalogue.deleteCategory(1), () => promos.savePromo({}), () => promos.setPromoActive(1, false), () => promos.uploadBanner(new FormData()), () => settings.saveSettings({}),
     () => settings.saveHours('gmp', {}), () => settings.createStaff({}), () => settings.updateStaff(id, {}), () => settings.setStaffActive(id, false), () => data.loadAllOrders({ outlet: null, show: 'all' }), () => data.loadCatalogue('gmp'),
     () => data.loadProduct(LATTE, 'gmp'), () => data.loadPromos(), () => data.loadSettings(), () => data.loadInsights(null, '30d')]
   for (const f of [...forStaff, ...forBoss]) {
@@ -54,7 +55,7 @@ describe('orders', () => {
     const a = await placed(), b = await placed('tri'); as(gmp)
     const board = await data.loadBoard('gmp')
     expect(board.orders.map((o) => o.ref)).toContain(a.ref)
-    expect(board.orders.find((o) => o.id === a.id)).toMatchObject({ status: 'received', service: 'dine_in', pickupPhone: '+6281234567890', memberCode: a.m.code, items: [{ name: 'Latte', note: 'less foam' }] })
+    expect(board.orders.find((o) => o.id === a.id)).toMatchObject({ status: 'received', service: 'dine_in', pickupPhone: '+6281234567890', items: [{ name: 'Latte', note: 'less foam' }] })
     expect(board.orders.find((o) => o.id === b.id)).toBeUndefined()
     await expect(data.loadBoard('tri')).rejects.toThrow('not found')
     expect(await orders.setStatus(b.id, 'confirmed')).toEqual(no('forbidden'))
@@ -76,7 +77,7 @@ describe('orders', () => {
     as(boss); await orders.setStatus(paid.id, 'cancelled')
     const due = await data.loadAllOrders({ outlet: null, show: 'refund_due' })
     expect(due).toMatchObject({ refundDue: 1, orders: [{ id: paid.id, refundDue: true, outlet: { id: 'sem' } }] })
-    expect((await data.loadAllOrders({ outlet: 'gmp', show: 'refund_due' })).orders).toEqual([])
+    expect((await data.loadAllOrders({ outlet: 'gmp', show: 'refund_due' }))).toEqual({ orders: [], refundDue: 0 }) // the number belongs to the list below it
     const all = await data.loadAllOrders({ outlet: null, show: 'all', size: 2 })
     expect(all.orders).toHaveLength(2)
     const next = await data.loadAllOrders({ outlet: null, show: 'all', size: 2, before: all.orders[1].createdAt })
@@ -178,13 +179,20 @@ describe('catalogue', () => {
     expect(await catalogue.addCategory('seasonal')).toEqual(no('name_taken'))
     const cats = async () => (await data.loadCatalogue('gmp')).categories
     const c = (await cats()).at(-1)!
-    expect(c).toMatchObject({ name: 'Seasonal', items: 0 })
+    expect(c).toMatchObject({ name: 'Seasonal', items: 0, hidden: false })
+    expect((await cats()).find((x) => x.name === 'Desserts')).toMatchObject({ hidden: true })
     expect(await catalogue.renameCategory(c.id, 'Holiday')).toEqual(ok)
-    expect(await catalogue.moveCategory(c.id, 'up')).toEqual(ok)
+    expect(await catalogue.moveCategory(c.id)).toEqual(ok)
     expect((await cats()).at(-2)).toMatchObject({ id: c.id, name: 'Holiday' })
-    expect(await catalogue.moveCategory((await cats())[0].id, 'up')).toEqual(ok) // already first
+    expect(await catalogue.moveCategory((await cats())[0].id)).toEqual(ok) // already first
     expect(await catalogue.moveProducts([LATTE], c.id)).toEqual(ok)
     expect(await catalogue.deleteCategory(c.id)).toEqual(no('category_not_empty'))
+    const onMenu = async () => (await loadMenuPage('gmp'))!.menu.categories.map((x) => x.name)
+    expect(await onMenu()).toContain('Holiday')
+    expect(await catalogue.hideCategory(c.id, true)).toEqual(ok)
+    expect(await onMenu()).not.toContain('Holiday')
+    expect(await catalogue.hideCategory(c.id, false)).toEqual(ok)
+    expect(await onMenu()).toContain('Holiday')
     await catalogue.moveProducts([LATTE], 1)
     expect(await catalogue.deleteCategory(c.id)).toEqual(ok)
     expect((await cats()).map((x) => x.id)).not.toContain(c.id)

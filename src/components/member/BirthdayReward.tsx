@@ -20,7 +20,7 @@ export function BirthdayReward({ state }: { state: Birthday }) {
   const claim = () => start(async () => {
     const r = await claimBirthday().catch(() => ({ ok: false as const, error: '' }))
     setMessage(r.ok ? `${r.points} points added.` : errorMessage(r.error))
-    router.refresh()
+    if (r.ok || r.error) router.refresh() // not when nothing came back: see LiveRefresh
   })
   return (
     <section><h2>Birthday</h2>

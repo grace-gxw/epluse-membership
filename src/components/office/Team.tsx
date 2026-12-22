@@ -9,7 +9,7 @@ type Outlets = { id: string; name: string }[]
 
 export function Team({ team, outlets, me }: { team: Account[]; outlets: Outlets; me: string }) {
   const [open, setOpen] = useState<'new' | string | null>(null)
-  const { act, busy, error } = useAct()
+  const { act, error } = useAct()
   return (
     <>
       <p className="mut lead">Akun hanya dibuat dari sini. Staf hanya membuka Pesanan dan Meja stamp di outletnya, dan bisa menandai item habis di sana. Manajemen membuka semua halaman di bagian ini.</p>
@@ -21,7 +21,7 @@ export function Team({ team, outlets, me }: { team: Account[]; outlets: Outlets;
           <tr key={t.id} className={t.active ? undefined : 'off'}>
             <td>{t.name}{t.id === me && <span className="mut"> (Anda)</span>}</td><td className="hide">{t.email}</td><td>{t.role === 'admin' ? 'Manajemen' : 'Staf'}</td>
             <td>{t.role === 'admin' ? 'Semua' : t.outlets.map((o) => outlets.find((x) => x.id === o)?.name.replace('E+E ', '')).join(', ')}</td>
-            <td><Switch on={t.active} label={`Akun ${t.name} aktif`} disabled={t.id === me} onChange={(on) => { if (!busy) act(() => setStaffActive(t.id, on), () => toast(on ? `Akun ${t.name} aktif` : `${t.name} tidak bisa masuk lagi`)) }} /></td>
+            <td><Switch on={t.active} label={`Akun ${t.name} aktif`} disabled={t.id === me} onChange={(on) => act(() => setStaffActive(t.id, on), () => toast(on ? `Akun ${t.name} aktif` : `${t.name} tidak bisa masuk lagi`), true)} /></td>
             <td className="num"><button className="tx" aria-label={`Ubah ${t.name}`} onClick={() => setOpen(t.id)}>Ubah</button></td>
           </tr>
         ))}</tbody>

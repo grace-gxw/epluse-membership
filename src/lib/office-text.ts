@@ -29,8 +29,8 @@ const errors: Record<string, string> = {
 }
 export const officeError = (code: string): string => (Object.hasOwn(errors, code) ? errors[code] : 'Ada gangguan. Coba lagi.')
 
-/** What was typed as an amount: 84.000, Rp 84,000 and 84000 are the same. Nothing typed is 0. */
-export const digits = (s: string): number => Number(s.replace(/\D/g, ''))
+/** What was typed as an amount: 84.000, Rp 84,000, 84000 and 84.000,00 are the same. Nothing typed is 0. */
+export const digits = (s: string): number => Number(s.trim().replace(/[.,]\d{1,2}$/, '').replace(/\D/g, ''))
 /** 84.000 */
 export const grouped = (n: number): string => rp(n).slice(2)
 
@@ -77,10 +77,10 @@ export function cancelText(o: Pick<Order, 'pickupName' | 'total' | 'pointsUsed' 
   return `${o.pickupName} ${o.paymentStatus === 'paid' ? `sudah membayar ${rp(o.total)}. Pesanan ini diteruskan ke manajemen untuk refund.` : 'belum membayar, jadi tidak perlu refund.'} ${back}`.trim()
 }
 
-export function refundText(o: Pick<Order, 'pickupName' | 'total' | 'payment' | 'outlet' | 'pointsEarned' | 'pointsUsed'>): string {
+export function refundText(o: Pick<Order, 'pickupName' | 'total' | 'payment' | 'outlet' | 'pointsEarned' | 'pointsUsed' | 'status'>): string {
   const money = !o.total ? 'Pesanan ini dibayar dengan poin, jadi tidak ada uang yang dikembalikan.'
     : o.payment === 'gateway' ? `Kembalikan ${rp(o.total)} lewat dashboard Midtrans dulu.` : `Kembalikan ${rp(o.total)} ke ${o.pickupName} di kasir ${o.outlet.name} dulu.`
-  const points = [o.pointsEarned > 0 && `${o.pointsEarned} poin dari pesanan ini ditarik`, o.pointsUsed > 0 && `${o.pointsUsed} poin yang dipakai kembali ke ${o.pickupName}`].filter(Boolean).join(', dan ')
+  const points = [o.pointsEarned > 0 && `${o.pointsEarned} poin dari pesanan ini ditarik`, o.pointsUsed > 0 && o.status !== 'cancelled' && `${o.pointsUsed} poin yang dipakai kembali ke ${o.pickupName}`].filter(Boolean).join(', dan ')
   return points ? `${money} Setelah ditandai, ${points}.` : money
 }
 
@@ -95,7 +95,9 @@ export function ledgerText(e: DeskEntry): { what: string; change: string } {
   return { what: e.kind === 'receipt_earn' && 'receiptNo' in e ? `Struk ${e.receiptNo}` : LEDGER[e.kind] ?? e.kind, change: `${n < 0 ? '−' : '+'}${Math.abs(n)} ${'qty' in e ? 'stamp' : 'poin'}` }
 }
 
-// ---- promos ----
+// ---- catalogue and promos ----
+
+export const categoryText = (c: { name: string; hidden: boolean }): string => (c.hidden ? `${c.name} (disembunyikan)` : c.name)
 
 export const PROMO_NAMES: Record<PromoType, string> = { percent: 'Diskon persen', buy_x_get_y: 'Beli X gratis Y', second_cup: 'Cup kedua diskon', member_price: 'Harga khusus member' }
 const listed = new Intl.ListFormat('id')

@@ -1,21 +1,44 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 
 const TICK = 15_000
+/** Any answer counts, an error too: the server was reached. */
+const reached = () => fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then(() => true, () => false)
 
-/** Loads the page's data again when rows of this table change. If the live line is down it asks every 15 seconds instead of every minute. */
-export function LiveRefresh({ table, filter }: { table: 'orders' | 'points_ledger' | 'stamp_events'; filter?: string }) {
+/**
+ * Loads the page's data again when rows of this table change. If the live line is down it asks every 15 seconds instead of every minute.
+ * `lost`: shown while the server cannot be reached, for pages where old data is a problem.
+ */
+export function LiveRefresh({ table, filter, lost }: { table: 'orders' | 'points_ledger' | 'stamp_events'; filter?: string; lost?: string }) {
   const router = useRouter()
+  const [away, setAway] = useState(false)
   useEffect(() => {
     const sb = supabaseBrowser()
-    let live = false, ticks = 0
-    const go = () => { ticks = 0; if (document.visibilityState === 'visible') router.refresh() }
-    const timer = setInterval(() => { if (!live || ++ticks >= 4) go() }, TICK)
+    let live = false, off = false, closed = false, ticks = 0
+    // Without a connection router.refresh() turns into a full page load, which ends on the browser's own error page. So ask first.
+    const go = async () => {
+      ticks = 0
+      if (document.visibilityState !== 'visible') return
+      off = !(await reached())
+      if (closed) return
+      setAway(off)
+      if (!off) router.refresh()
+    }
+    const timer = setInterval(() => { if (!live || off || ++ticks >= 4) void go() }, TICK)
     document.addEventListener('visibilitychange', go)
+    window.addEventListener('online', go)
+    window.addEventListener('offline', go)
     const channel = sb.channel(`${table}:${filter}`).on('postgres_changes', { event: '*', schema: 'public', table, filter }, go).subscribe((s) => { live = s === 'SUBSCRIBED' })
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', go); void sb.removeChannel(channel) }
+    return () => {
+      closed = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', go)
+      window.removeEventListener('online', go)
+      window.removeEventListener('offline', go)
+      void sb.removeChannel(channel)
+    }
   }, [router, table, filter])
-  return null
+  return away && lost ? <p className="lost" role="alert">{lost}</p> : null
 }

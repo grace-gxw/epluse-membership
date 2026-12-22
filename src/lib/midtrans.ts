@@ -35,7 +35,7 @@ export function verifySignature(
   return want.length === got.length && timingSafeEqual(want, got)
 }
 
-export type MidtransStatus = { transaction_status: string; fraud_status?: string; gross_amount: string; transaction_id?: string; payment_type?: string }
+export type MidtransStatus = { transaction_status: string; fraud_status?: string; gross_amount: string; transaction_id?: string; payment_type?: string; masked_card?: string }
 
 /** Null when Midtrans has no such transaction: the link was made, but the customer never picked a way to pay. */
 export async function getStatus(paymentId: string): Promise<MidtransStatus | null> {

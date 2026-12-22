@@ -12,7 +12,7 @@ export default async function StampPage({ searchParams }: { searchParams: Promis
   if (!outlet) return <Shell staff={staff} page="stamp"><p>Akun ini belum punya outlet. Minta manajemen menambahkannya.</p></Shell>
   return (
     <Shell staff={staff} page="stamp" outlet={outlet}>
-      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} />
+      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} lost="Tidak ada koneksi. Struk dan penukaran belum bisa disimpan." />
       <div className="hd">
         <h1>Meja stamp</h1>
         {outlets.length > 1 && <OutletSelect outlets={outlets} value={outlet.id} />}

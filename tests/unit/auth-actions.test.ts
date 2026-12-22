@@ -34,6 +34,14 @@ test('profile: no phone on the session -> error, ensure_member not called', asyn
   expect(rpc).not.toHaveBeenCalled()
 })
 
+test('profile: a refused form comes back with what was typed', async () => {
+  user = { id: 'u1', phone: '6281200000001' }
+  const typed = { name: 'Ann', email: 'ann@example.com', birthday: '2999-01-01', consent: 'on', next: '/bag' }
+  const r = await profileAction({}, fd(typed))
+  expect(r.error).toBeTruthy()
+  expect(r.values).toMatchObject({ name: 'Ann', email: 'ann@example.com', birthday: '2999-01-01', consent: 'on' })
+})
+
 test('profile: phone present -> ensure_member called with session phone', async () => {
   user = { id: 'u1', phone: '6281200000001' }
   rpc.mockResolvedValue({ error: null })
@@ -52,6 +60,6 @@ test('staff login: non-staff account is signed out with an error', async () => {
 test('staff login: active staff goes to the first page of their role', async () => {
   user = { id: 'u3' }
   row = { active: true }
-  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow('redirect:/staff')
+  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow(/^redirect:\/staff$/)
   expect(signOut).not.toHaveBeenCalled()
 })

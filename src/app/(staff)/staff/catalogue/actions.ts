@@ -82,15 +82,20 @@ export async function renameCategory(id: number, name: string): Promise<Result> 
   if (!p.success) return BAD
   return done((await supabaseAdmin.from('categories').update({ name: p.data }).eq('id', z.number().int().parse(id))).error)
 }
-/** Trades places with the category above or below. */
-export async function moveCategory(id: number, way: 'up' | 'down'): Promise<Result> {
+/** A hidden category and what is in it are not on the customers' menu. */
+export async function hideCategory(id: number, hidden: boolean): Promise<Result> {
+  await admin()
+  return done((await supabaseAdmin.from('categories').update({ hidden: z.boolean().parse(hidden) }).eq('id', z.number().int().parse(id))).error)
+}
+/** Trades places with the category above. */
+export async function moveCategory(id: number): Promise<Result> {
   await admin()
   const { data, error } = await supabaseAdmin.from('categories').select('id, sort').order('sort').order('id')
   if (error) return failed(error)
-  const order = data.map((c) => c.id), at = order.indexOf(id), to = way === 'up' ? at - 1 : at + 1
+  const order = data.map((c) => c.id), at = order.indexOf(id)
   if (at < 0) return { ok: false, error: 'not_found' }
-  if (to < 0 || to >= order.length) return { ok: true }
-  ;[order[at], order[to]] = [order[to], order[at]]
+  if (at === 0) return { ok: true }
+  ;[order[at], order[at - 1]] = [order[at - 1], order[at]]
   for (const [i, c] of order.entries()) {
     if (data.find((x) => x.id === c)!.sort === i + 1) continue
     const r = await supabaseAdmin.from('categories').update({ sort: i + 1 }).eq('id', c)

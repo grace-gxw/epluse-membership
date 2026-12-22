@@ -14,7 +14,7 @@ const read = async (source: CanvasImageSource, w: number, h: number): Promise<st
 /** Reads one QR code with the camera, or from a photo when there is no camera. The picture never leaves the device. */
 export function Scanner({ onRead }: { onRead: (text: string) => void }) {
   const video = useRef<HTMLVideoElement>(null), done = useRef(onRead)
-  const [say, setSay] = useState('Membuka kamera…')
+  const [say, setSay] = useState('Membuka kamera…'), [bad, setBad] = useState('')
   useEffect(() => { done.current = onRead })
   useEffect(() => {
     let off = false, stream: MediaStream | undefined, timer: ReturnType<typeof setTimeout>
@@ -39,14 +39,16 @@ export function Scanner({ onRead }: { onRead: (text: string) => void }) {
   }, [])
   const photo = async (file: File | undefined) => {
     if (!file) return
+    setBad('')
     const text = await createImageBitmap(file).then((b) => read(b, b.width, b.height)).catch(() => null)
-    if (text) onRead(text); else setSay('Tidak ada kode QR yang terbaca di foto itu. Coba foto yang lebih dekat dan terang.')
+    if (text) onRead(text); else setBad('Tidak ada kode QR yang terbaca di foto itu. Coba foto yang lebih dekat dan terang.')
   }
   return (
     <>
       <div className="cam"><video ref={video} muted playsInline aria-label="Gambar kamera" hidden={!!say} /><span role="status">{say}</span></div>
       <p className="hint">Arahkan kamera ke kode QR di HP member.</p>
       <label>Atau unggah foto kode QR<input type="file" accept="image/*" onChange={(e) => void photo(e.target.files?.[0])} /></label>
+      <p className="err" role="alert">{bad}</p>
     </>
   )
 }

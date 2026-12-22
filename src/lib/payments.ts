@@ -20,7 +20,7 @@ export async function syncPayment(id: string): Promise<'ok' | 'unknown' | 'not_f
     found = { status: 'expired', amount: data.amount }
   }
   const { error } = await supabaseAdmin.rpc('apply_payment', {
-    p_payment: id, p_status: found.status, p_amount: found.amount, p_transaction_id: s?.transaction_id ?? null, p_payment_type: s?.payment_type ?? null, p_raw: s,
+    p_payment: id, p_status: found.status, p_amount: found.amount, p_transaction_id: s?.transaction_id ?? null, p_payment_type: s?.payment_type ?? null, p_raw: s && { ...s, masked_card: undefined }, // no part of a card number is kept, as the privacy page says
   })
   if (!error) return 'ok'
   if (error.message === 'amount_mismatch') console.error('midtrans amount_mismatch', id)

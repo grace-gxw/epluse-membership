@@ -22,7 +22,7 @@ export default async function StaffOrdersPage({ searchParams }: { searchParams: 
   const out = board.soldOut
   return (
     <Shell staff={staff} page="orders" outlet={outlet}>
-      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} />
+      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} lost="Tidak ada koneksi. Pesanan baru belum terlihat sampai tersambung lagi." />
       <div className="hd">
         <h1>Pesanan</h1>
         {outlets.length > 1 && <OutletSelect outlets={outlets} value={outlet.id} query={past ? 'show=history' : ''} />}

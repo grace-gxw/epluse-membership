@@ -13,7 +13,7 @@ export type PromoItem = { id: number; name: string; onMenu: boolean }
 
 export function Promos({ promos, items, outlets, today }: { promos: PromoRow[]; items: PromoItem[]; outlets: { id: string; name: string }[]; today: string }) {
   const [open, setOpen] = useState<'new' | number | null>(null)
-  const { act, busy, error } = useAct()
+  const { act, error } = useAct()
   const names = new Map(items.map((i) => [i.id, i.name]))
   return (
     <>
@@ -34,7 +34,7 @@ export function Promos({ promos, items, outlets, today }: { promos: PromoRow[]; 
           </div>
           <div className="act">
             <span className={`tag ${t.tone}`}>{t.text}</span>
-            <Switch on={p.active} label={`Aktifkan ${p.name}`} onChange={(on) => { if (!busy) act(() => setPromoActive(p.id, on), () => toast(on ? `${p.name} aktif` : `${p.name} dijeda`)) }} />
+            <Switch on={p.active} label={`Aktifkan ${p.name}`} onChange={(on) => act(() => setPromoActive(p.id, on), () => toast(on ? `${p.name} aktif` : `${p.name} dijeda`), true)} />
             <button className="tx" aria-label={`Ubah ${p.name}`} onClick={() => setOpen(p.id)}>Ubah</button>
           </div>
         </article>

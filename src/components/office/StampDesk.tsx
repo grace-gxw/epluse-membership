@@ -1,5 +1,6 @@
 'use client'
 /* eslint-disable @next/next/no-img-element */
+import { unstable_rethrow } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { confirmRedemption, findMember, redeemFreeDrink, saveReceipt, type Request } from '@/app/(staff)/staff/stamp/actions'
 import { STAMP_CUPS } from '@/content/home'
@@ -22,7 +23,8 @@ export function StampDesk({ outlet, rules }: { outlet: Outlet; rules: DeskRules 
   const [request, setRequest] = useState<Request | null>(null)
 
   const find = (text: string) => { setScanning(false); setMember(null); act(() => findMember(outlet.id, text), (r) => { setMember(r.member); setRequest(r.request); setCode(r.member.code) }) }
-  const again = async (m: Found['member']) => { const r = await findMember(outlet.id, m.code); if (r.ok) setMember(r.member) }
+  // What came before this is saved already, so a failure here only leaves the old numbers on screen.
+  const again = async (m: Found['member']) => { try { const r = await findMember(outlet.id, m.code); if (r.ok) setMember(r.member) } catch (e) { unstable_rethrow(e) } }
 
   return (
     <div className="desk">

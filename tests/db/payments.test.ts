@@ -54,6 +54,14 @@ test('paid: the notification only triggers a look at Midtrans, and repeats chang
   expect(await status(o)).toEqual({ status: 'received', payment_status: 'paid' })
   expect(await sql("select 1 from order_events where order_id = $1 and status = 'received'", [o.id])).toHaveLength(1)
 })
+test('no part of a card number is kept', async () => {
+  const o = await order()
+  bank.set(o.pay, { status_code: '200', transaction_status: 'capture', fraud_status: 'accept', gross_amount: o.total + '.00', transaction_id: 'tx', payment_type: 'credit_card', masked_card: '48111111-1114', bank: 'bca' })
+  expect((await tell(o.pay, o.total)).status).toBe(200)
+  const [{ last_notification: kept }] = await sql('select last_notification from payments where id = $1', [o.pay])
+  expect(kept).toMatchObject({ payment_type: 'credit_card', bank: 'bca' })
+  expect(JSON.stringify(kept)).not.toContain('1114')
+})
 test('a notification that claims paid while Midtrans says pending', async () => {
   const o = await order(); says(o, 'pending')
   expect((await tell(o.pay, o.total)).status).toBe(200)

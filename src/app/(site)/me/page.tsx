@@ -37,7 +37,7 @@ export default async function MePage() {
         <Link href="/card"><b>Stamp card</b><span>{free ? 'A free drink is ready' : `${p.stamps} of ${p.stampGoal} stamps`}</span></Link>
         <Link href="/me/profile"><b>My details</b><span>Name, birthday, sign out</span></Link>
       </nav>
-      <BirthdayReward state={me.birthday} />
+      {settings.birthdayPoints > 0 && <BirthdayReward state={me.birthday} />}
       <section><h2>Points</h2>
         <ul className="ac-items">
           {me.history.map((e, k) => (

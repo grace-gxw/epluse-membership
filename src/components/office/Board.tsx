@@ -4,7 +4,7 @@ import { setStatus } from '@/app/(staff)/staff/orders/actions'
 import { clockId } from '@/lib/dates'
 import { rp } from '@/lib/money'
 import type { OfficeOrder } from '@/lib/office-data'
-import { agoText, cancelText, COLUMNS, paidTag, phoneText, serviceText } from '@/lib/office-text'
+import { agoText, cancelText, COLUMNS, officeError, paidTag, phoneText, serviceText } from '@/lib/office-text'
 import { pickupNo } from '@/lib/order-view'
 import { toast } from '@/lib/toast'
 import { Confirm, useAct } from './ui'
@@ -35,7 +35,11 @@ function Card({ o, step, now, fresh }: { o: OfficeOrder; step: (typeof COLUMNS)[
   const no = pickupNo(o.ref), tag = paidTag(o), refuse = o.status === 'received'
   const unpaid = step.to === 'completed' && o.payment === 'counter' && o.paymentStatus === 'pending'
   const ask = (what: typeof asking) => { setError(''); setAsking(what) }
-  const go = (to: string, said: string, no?: string) => act(() => setStatus(o.id, to, no), () => { setAsking(''); toast(said) })
+  const go = (to: string, said: string, no?: string) => act(async () => {
+    const r = await setStatus(o.id, to, no)
+    if (!r.ok && r.error === 'invalid_transition') toast(officeError(r.error), 4000) // this card is about to move or go, and its own message with it
+    return r
+  }, () => { setAsking(''); toast(said) })
   const next = () => (unpaid ? ask('pay') : go(step.to, step.to === 'completed' ? `Pesanan ${no} selesai` : `Pesanan ${no}: ${COLUMNS.find((c) => c.status === step.to)!.title.toLowerCase()}`))
   return (
     <article className={fresh ? 'card new' : 'card'} aria-label={`Pesanan ${no}`}>

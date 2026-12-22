@@ -1,6 +1,6 @@
 const messages: Record<string, string> = {
   ordering_unavailable: 'Ordering opens soon.',
-  login: 'Please sign in to place an order.',
+  login: 'Please sign in first.',
   bad_request: 'Something is wrong with your order. Check it and try again.',
   closed: 'This outlet is closed right now.',
   bad_slot: 'That pickup time is no longer available. Pick another.',

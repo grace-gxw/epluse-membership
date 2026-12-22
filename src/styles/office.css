@@ -81,11 +81,12 @@ th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-alig
 
 /* catalogue */
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}.bar input[type=search]{flex:1 1 220px;width:auto}
-.av{width:76px;padding-left:16px}.pick0{width:36px}
+.av{width:76px;padding-left:16px}.pick0{width:44px}.pick0 label{display:grid;place-items:center;width:44px;height:44px;margin-left:-12px}
 .bulk{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;background:var(--tint);border-radius:10px;padding:6px 14px;margin-bottom:8px}.bulk select{margin-left:auto}
 .ph2{display:flex;gap:16px;align-items:center}.ph2 .th{width:72px;height:86px}.ph2 .ban{width:160px}.ph2 small{display:block}
 .ban{aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:var(--ivory);display:grid;place-items:center;color:var(--mut);font-size:14px;flex:none}
-.crow{display:grid;grid-template-columns:minmax(0,1fr) 58px auto auto;gap:8px;align-items:center;margin-bottom:8px}.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.lost{position:sticky;top:8px;z-index:2;background:var(--bad);color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-weight:500}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 58px 48px auto auto;gap:8px;align-items:center;margin-bottom:8px}.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 
 /* promos */
 .promo{display:grid;grid-template-columns:248px minmax(0,1fr) auto;gap:20px;padding:18px 0;border-top:1px solid var(--line);align-items:center}.rule+.promo{margin-top:8px;border-top:0}
@@ -132,6 +133,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0;margin-bot
 @media(max-width:719px){
   .side,.staff .side{flex-wrap:wrap;gap:4px 12px}.staff .me{margin-left:auto;font-size:13px;gap:14px}.staff nav a{padding:0 16px}.side nav{order:3;flex-basis:100%;margin:0 -16px;padding:0 16px}
   .pair{grid-template-columns:minmax(0,1fr)}.promo{grid-template-columns:minmax(0,1fr)}.act{justify-items:start;grid-auto-flow:column;justify-content:start;align-items:center;gap:14px}
+  .crow{grid-template-columns:minmax(0,1fr) 48px auto auto;padding-bottom:8px;border-bottom:1px solid var(--line)}.crow input{grid-column:1/-1}
   .av{width:58px;padding-left:4px}.hb{grid-template-columns:100px minmax(0,1fr) 84px}.ph2 .ban{width:112px}
   .admin nav{padding:0 8px}.admin nav a{flex:1 0 auto;justify-content:center;padding:0 5px;font-size:14px;gap:5px}
   .tabs a{padding:0 11px}.pr .tag{white-space:normal}

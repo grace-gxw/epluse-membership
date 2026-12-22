@@ -8,7 +8,7 @@ import { Dialog, Switch, Thumb, useAct } from './ui'
 export function StockButton({ outlet, stock }: { outlet: { id: string; name: string }; stock: Stock[] }) {
   const [order, setOrder] = useState<number[] | null>(null) // fixed while the window is open, so nothing jumps away under a finger
   const [q, setQ] = useState('')
-  const { act, busy, error, setError } = useAct()
+  const { act, error, setError } = useAct()
   const open = () => { setQ(''); setError(''); setOrder([...stock].sort((a, b) => Number(a.available) - Number(b.available)).map((s) => s.id)) }
   const list = (order ?? []).flatMap((id) => stock.find((s) => s.id === id) ?? []).filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
   return (
@@ -20,7 +20,7 @@ export function StockButton({ outlet, stock }: { outlet: { id: string; name: str
           <input type="search" placeholder="Cari nama item" aria-label="Cari nama item" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="slist">
             {list.map((s) => (
-              <li key={s.id} className="srow"><Thumb src={s.image} /><span className={s.available ? '' : 'mut'}>{s.name}{!s.available && <><br /><span className="tag">Habis</span></>}</span><Switch on={s.available} label={`${s.name} tersedia`} onChange={(on) => { if (!busy) act(() => setAvailability(outlet.id, [s.id], on)) }} /></li>
+              <li key={s.id} className="srow"><Thumb src={s.image} /><span className={s.available ? '' : 'mut'}>{s.name}{!s.available && <><br /><span className="tag">Habis</span></>}</span><Switch on={s.available} label={`${s.name} tersedia`} onChange={(on) => act(() => setAvailability(outlet.id, [s.id], on), undefined, true)} /></li>
             ))}
             {!list.length && <li className="none">Tidak ada item dengan nama itu.</li>}
           </ul>

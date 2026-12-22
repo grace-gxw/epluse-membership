@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { archiveProducts, saveProduct, setCost, setPrice, uploadPhoto } from '@/app/(staff)/staff/catalogue/actions'
 import type { Result } from '@/lib/errors'
 import type { CatalogueData, CatalogueItem } from '@/lib/office-data'
-import { digits, grouped } from '@/lib/office-text'
+import { categoryText, digits, grouped } from '@/lib/office-text'
 import { checkOptionsText, optionsText } from '@/lib/options'
 import { pointsPrice } from '@/lib/pricing'
 import { toast } from '@/lib/toast'
@@ -25,6 +25,7 @@ export function ItemForm({ item, data, outlet, outlets, onClose }: { item?: Cata
   const { act, busy, error, setError } = useAct()
   const set = (x: Partial<typeof f>) => setF((old) => ({ ...old, ...x }))
   const price = digits(f.price), cost = digits(f.cost), points = pointsPrice(cost, data.divisor), sells = f.kind !== 'display'
+  const hidden = sells && data.categories.find((c) => c.id === f.category)?.hidden
 
   async function save(options: CatalogueItem['options']): Promise<Result> {
     const r = await saveProduct({
@@ -48,7 +49,7 @@ export function ItemForm({ item, data, outlet, outlets, onClose }: { item?: Cata
     if (!f.name.trim()) return setError('Isi nama item.')
     if (sells && !price) return setError('Isi harga jual.')
     if ('line' in own) return setError(`Pilihan tambahan, baris ${own.line}: tulis seperti contoh, dan jangan memakai nama yang sama dua kali.`)
-    act(() => save(own.groups), () => { onClose(); toast(item ? 'Tersimpan, dan langsung tampil di aplikasi' : `${f.name.trim()} masuk ke menu`) })
+    act(() => save(own.groups), () => { onClose(); toast(hidden || !sells ? 'Tersimpan, tetapi tidak tampil di menu' : item ? 'Tersimpan, dan langsung tampil di aplikasi' : `${f.name.trim()} masuk ke menu`) })
   }
 
   return (
@@ -57,9 +58,10 @@ export function ItemForm({ item, data, outlet, outlets, onClose }: { item?: Cata
         <PictureInput label={item?.image || photo ? 'Ganti foto' : 'Foto'} onPick={setPhoto}>{photo ? <img className="th" src={photo.url} alt="Foto baru" /> : <Thumb src={item?.image ?? null} />}</PictureInput>
         <label>Nama<input value={f.name} maxLength={80} autoComplete="off" onChange={(e) => set({ name: e.target.value })} /></label>
         <div className="two">
-          <label>Kategori<select value={f.category} onChange={(e) => set({ category: Number(e.target.value) })}>{data.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label>Kategori<select value={f.category} onChange={(e) => set({ category: Number(e.target.value) })}>{data.categories.map((c) => <option key={c.id} value={c.id}>{categoryText(c)}</option>)}</select></label>
           <label>Jenis<select value={f.kind} onChange={(e) => set({ kind: e.target.value as typeof f.kind })}><option value="drink">Minuman</option><option value="food">Makanan</option><option value="display">Hanya dipajang</option></select></label>
         </div>
+        {hidden && <p className="rule">Kategori ini disembunyikan, jadi pelanggan belum melihat item ini. Nyalakan kategorinya lewat Kelola kategori.</p>}
         {sells ? <>
           <div className="two"><label>Harga jual<NumberInput value={f.price} onChange={(price) => set({ price })} /></label><label>Biaya bahan<NumberInput value={f.cost} onChange={(cost) => set({ cost })} /></label></div>
           <p className="rule">{points ? `Bisa ditukar dengan ${points} poin.` : 'Tanpa biaya bahan, item ini tidak bisa ditukar dengan poin.'}</p>

@@ -18,7 +18,9 @@ lifetime as (
   from public.members m left join public.points_ledger l on l.member_id = m.user_id where m.phone is not null group by m.user_id)
 select jsonb_build_object(
   'online', (select jsonb_build_object('sales', t.sales, 'orders', t.n, 'avg', coalesce(round(t.sales::numeric / nullif(t.n, 0)), 0),
-      'cancelRate', coalesce((select count(*) filter (where status = 'cancelled')::float / nullif(count(*) filter (where status in ('completed', 'cancelled')), 0) from o), 0),
+      -- Of all orders that ended. A cancelled order that was paid back is 'refunded' now, and still counts as cancelled.
+      'cancelRate', coalesce((select count(*) filter (where status = 'cancelled' or (status = 'refunded' and exists (select 1 from public.order_events e where e.order_id = o.id and e.status = 'cancelled')))::float
+        / nullif(count(*) filter (where status in ('completed', 'cancelled', 'refunded')), 0) from o), 0),
       'open', (select count(*) from o where status in ('received', 'confirmed', 'preparing', 'ready'))) from total t),
   'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', d.day::date, 'orders', coalesce(x.n, 0), 'revenue', coalesce(x.revenue, 0)) order by d.day), '[]')
     from (select generate_series(coalesce((p_from at time zone 'Asia/Jakarta')::date, (select min(local_day) from done)),

@@ -44,6 +44,8 @@ test('the history at the stamp desk', () => {
 
 test('typed amounts', () => {
   expect(['84.000', 'Rp 84,000', '', 'abc'].map(digits)).toEqual([84000, 84000, 0, 0])
+  // Copied from a receipt or a bank app: the part behind the comma is cents, not two more digits.
+  expect(['84.000,00', '84,000.00', '1.234.567,5 ', '7,5'].map(digits)).toEqual([84000, 84000, 1234567, 7])
   expect(grouped(1234567)).toBe('1.234.567')
 })
 
@@ -57,8 +59,10 @@ test('errors are Indonesian, unknown ones too', () => {
 })
 
 test('a refund says where the money goes back, and what happens to the points', () => {
-  const o = { pickupName: 'Nadia', total: 84000, payment: 'gateway' as const, outlet: { id: 'gmp', name: 'E+E GMP' }, pointsEarned: 8, pointsUsed: 0 }
+  const o = { pickupName: 'Nadia', total: 84000, payment: 'gateway' as const, outlet: { id: 'gmp', name: 'E+E GMP' }, pointsEarned: 8, pointsUsed: 0, status: 'completed' as const }
   expect(refundText(o)).toBe('Kembalikan Rp84.000 lewat dashboard Midtrans dulu. Setelah ditandai, 8 poin dari pesanan ini ditarik.')
   expect(refundText({ ...o, payment: 'counter', pointsEarned: 0 })).toBe('Kembalikan Rp84.000 ke Nadia di kasir E+E GMP dulu.')
   expect(refundText({ ...o, total: 0, pointsEarned: 0, pointsUsed: 36 })).toBe('Pesanan ini dibayar dengan poin, jadi tidak ada uang yang dikembalikan. Setelah ditandai, 36 poin yang dipakai kembali ke Nadia.')
+  // A cancelled order gave the points back when it was cancelled.
+  expect(refundText({ ...o, status: 'cancelled', pointsEarned: 0, pointsUsed: 14 })).toBe('Kembalikan Rp84.000 lewat dashboard Midtrans dulu.')
 })

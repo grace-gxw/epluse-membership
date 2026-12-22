@@ -23,7 +23,7 @@ export function PromoForm({ promo, promos, items, outlets, today, onClose }: { p
   const value = digits(f.value), draft = { id: promo?.id ?? 0, type: f.type, value, buy_qty: digits(f.buy), get_qty: digits(f.get), product_ids: ids, starts_on: f.from, ends_on: f.to, outlet_id: f.outlet || null }
   const clash = f.from && f.to ? promoClash(draft, promos) : []
   const wrong = !f.name.trim() ? 'Isi nama promo.' : bundle ? (!draft.buy_qty || !draft.get_qty ? 'Isi jumlah beli dan gratis.' : draft.buy_qty > 20 || draft.get_qty > 20 ? 'Jumlah beli dan gratis paling besar 20.' : '')
-    : !value ? 'Isi besar potongannya.' : !member && value > 100 ? 'Diskon paling besar 100%.' : ''
+    : !value ? 'Isi besar potongannya.' : !member && value > 100 ? 'Diskon paling besar 100%.' : !member && /[.,]/.test(f.value) ? 'Isi diskon dengan angka bulat, tanpa koma.' : ''
   const missing = wrong || (some && !ids.length ? 'Pilih minimal satu item.' : !f.from || !f.to ? 'Isi tanggal mulai dan selesai.' : f.from > f.to ? 'Tanggal selesai harus setelah tanggal mulai.' : '')
 
   async function save(): Promise<Result> {
@@ -46,7 +46,8 @@ export function PromoForm({ promo, promos, items, outlets, today, onClose }: { p
         <label>Tulisan untuk pelanggan <small>boleh dikosongkan kalau sama</small><input value={f.title} maxLength={80} autoComplete="off" onChange={(e) => set({ title: e.target.value })} /></label>
         <label>Jenis<select value={f.type} onChange={(e) => set({ type: e.target.value as PromoType })}>{Object.entries(PROMO_NAMES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         {bundle ? <div className="two"><label>Beli<NumberInput value={f.buy} onChange={(buy) => set({ buy })} /></label><label>Gratis<NumberInput value={f.get} onChange={(get) => set({ get })} /></label></div>
-          : <label>{member ? 'Potongan per item (Rupiah)' : 'Diskon (%)'}<NumberInput value={f.value} onChange={(value) => set({ value })} /></label>}
+          : member ? <label>Potongan per item (Rupiah)<NumberInput value={f.value} onChange={(value) => set({ value })} /></label>
+            : <label>Diskon (%)<input inputMode="numeric" autoComplete="off" value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>}
         <fieldset>
           <legend>Berlaku untuk</legend>
           {!member && <div className="two"><label className="ck"><input type="radio" name="scope" checked={!some} onChange={() => set({ some: false })} />Semua menu</label><label className="ck"><input type="radio" name="scope" checked={some} onChange={() => set({ some: true })} />Item tertentu</label></div>}

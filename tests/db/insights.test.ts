@@ -12,6 +12,7 @@ test('insights adds up finished orders per outlet, day, product, promo and tier'
     for (const to of end === 'completed' ? ['confirmed', 'preparing', 'ready', 'completed'] : end ? [end] : []) await rpc('set_order_status', { p_actor: s.id, p_order: r.id, p_to: to })
     await sql('update public.orders set created_at = $2 where id = $1', [r.id, day])
     await sql('update public.points_ledger set created_at = $2 where order_id = $1', [r.id, day])
+    return r.id as string
   }
   // 20:00 UTC on 4 May is 03:00 on 5 May in Jakarta
   await order(m.id, 'gmp', '2025-05-04T20:00:00Z', [line(2003, 'Latte', 42000), line(2048, 'French Fries', 45000)])
@@ -19,11 +20,17 @@ test('insights adds up finished orders per outlet, day, product, promo and tier'
   await order(n.id, 'tri', '2025-05-07T06:00:00Z', [line(2017, 'Matcha Latte', 45000)])
   await order(n.id, 'gmp', '2025-05-07T07:00:00Z', [line(2003, 'Latte', 42000)], {}, 'cancelled')
   await order(n.id, 'gmp', '2025-05-07T08:00:00Z', [line(2003, 'Latte', 42000)], {}, '')
+  const refused = await order(n.id, 'gmp', '2025-05-07T09:00:00Z', [line(2003, 'Latte', 42000)], {}, 'cancelled')
 
+  const rate = async () => (await get('gmp')).online.cancelRate
   const get = async (outlet: string | null) => (await one('insights', { p_outlet: outlet, p_from: '2025-05-01T00:00:00+07:00', p_to: '2025-06-01T00:00:00+07:00' })).insights
   const all = await get(null)
   expect(all.online).toMatchObject({ sales: 87000 + 103200 + 45000, orders: 3, avg: 78400, open: 1 })
-  expect(all.online.cancelRate).toBeCloseTo(1 / 4)
+  expect(all.online.cancelRate).toBeCloseTo(2 / 5)
+  // Paying a cancelled order back does not make it less cancelled.
+  expect(await rate()).toBeCloseTo(2 / 4)
+  await sql("update public.orders set status = 'refunded', payment_status = 'refunded' where id = $1", [refused])
+  expect(await rate()).toBeCloseTo(2 / 4)
   expect(all.daily).toHaveLength(31) // every day of the range, so a quiet day is a zero in the chart
   expect(all.daily.slice(4, 7)).toEqual([
     { day: '2025-05-05', orders: 1, revenue: 87000 }, { day: '2025-05-06', orders: 0, revenue: 0 }, { day: '2025-05-07', orders: 2, revenue: 148200 }])

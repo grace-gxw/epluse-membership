@@ -13,7 +13,7 @@ import { supabaseServer } from './supabase/server'
 
 export type SiteSettings = {
   earnRate: number; pointsDivisor: number; tiers: [string, number][]; stampGoal: number
-  welcomePoints: number; expiryMonths: number
+  welcomePoints: number; birthdayPoints: number; expiryMonths: number
 }
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -84,11 +84,11 @@ export async function loadQueue(outlet: string): Promise<number | null> {
 export async function loadSiteSettings(): Promise<SiteSettings> {
   if (fileMode) {
     const s = fileSettings()
-    return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: 50, expiryMonths: 6 }
+    return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: 50, birthdayPoints: 50, expiryMonths: 6 }
   }
   const sb = await supabaseServer()
-  const s = one<{ earn_rate: number; points_divisor: number; tiers: [string, number][]; stamp_goal: number; welcome_points: number; points_expiry_months: number }>(await sb.from('settings').select('earn_rate, points_divisor, tiers, stamp_goal, welcome_points, points_expiry_months').single())
-  return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: s.welcome_points, expiryMonths: s.points_expiry_months }
+  const s = one<{ earn_rate: number; points_divisor: number; tiers: [string, number][]; stamp_goal: number; welcome_points: number; birthday_points: number; points_expiry_months: number }>(await sb.from('settings').select('earn_rate, points_divisor, tiers, stamp_goal, welcome_points, birthday_points, points_expiry_months').single())
+  return { earnRate: s.earn_rate, pointsDivisor: s.points_divisor, tiers: s.tiers, stampGoal: s.stamp_goal, welcomePoints: s.welcome_points, birthdayPoints: s.birthday_points, expiryMonths: s.points_expiry_months }
 }
 
 /** Products that go with this one at this outlet: the manual pair first, then what others ordered with it. Orders do not exist in file mode. */

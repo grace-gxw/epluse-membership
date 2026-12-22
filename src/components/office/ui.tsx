@@ -5,19 +5,22 @@ import { useId, useLayoutEffect, useRef, useState, useTransition, type Component
 import type { Result } from '@/lib/errors'
 import { digits, grouped, officeError } from '@/lib/office-text'
 
-/** Runs a server action, then shows its error or calls `then`, and loads the page's data again. `busy` lasts until the new data is there. `say`: other words for an error. */
+/**
+ * Runs a server action, then shows its error or calls `then`, and loads the page's data again. `busy` lasts until the new data is there. `say`: other words for an error.
+ * `many`: for switches. Several may be pressed while one is still being saved; Next sends them one after the other.
+ */
 export function useAct(say: Record<string, string> = {}) {
   const router = useRouter()
   const [busy, start] = useTransition()
   const [error, setError] = useState('')
   const running = useRef(false) // a second press before the button is drawn as disabled must not count: a free drink would be taken twice
-  const act = <T extends object>(run: () => Promise<Result<T>>, then?: (r: T) => void | Promise<void>) => {
-    if (running.current) return
-    running.current = true
+  const act = <T extends object>(run: () => Promise<Result<T>>, then?: (r: T) => void | Promise<void>, many = false) => {
+    if (!many) { if (running.current) return; running.current = true }
     start(async () => {
       setError('')
-      let r: Result<T>
-      try { r = await run() } catch (e) { unstable_rethrow(e); r = { ok: false, error: '' } } finally { running.current = false }
+      let r: Result<T> | undefined
+      try { r = await run() } catch (e) { unstable_rethrow(e) } finally { if (!many) running.current = false }
+      if (!r) return setError(officeError('')) // nothing came back, so perhaps there is no connection: loading again now could lose the page
       if (r.ok) await then?.(r); else setError(say[r.error] ?? officeError(r.error))
       router.refresh()
     })
