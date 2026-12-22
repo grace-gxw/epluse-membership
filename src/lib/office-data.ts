@@ -61,6 +61,13 @@ export async function loadAllOrders(f: { outlet: string | null; show: OrderFilte
   return { orders: ok(orders).map(toOffice), refundDue: ok(due).length }
 }
 
+/** What waits: new orders at this outlet, or without an outlet (management) the refunds that are due. */
+export async function loadWaiting(outlet: string | null): Promise<number> {
+  await requireStaff(outlet ? { outlet } : { admin: true })
+  const q = supabaseAdmin.from('orders').select('id')
+  return ok(await (outlet ? q.eq('outlet_id', outlet).eq('status', 'received') : q.eq('status', 'cancelled').eq('payment_status', 'paid')).limit(1000)).length
+}
+
 // ---- stamp desk ----
 
 export type DeskEntry = StampEntry | { at: string; kind: string; points: number; outlet: string | null; receiptNo: string | null }
@@ -76,6 +83,14 @@ export async function deskMember(code: string) {
     ...ok(points).map((l) => ({ at: l.created_at, kind: l.kind, points: l.points, outlet: l.outlet?.name ?? null, receiptNo: l.receipt_no })),
     ...ok(stamps).map((e) => ({ at: e.created_at, kind: e.kind as StampEntry['kind'], qty: e.qty, outlet: e.outlet.name }))]
   return { id: m.user_id, code: m.code, name: m.name, phone: m.phone, ...b.points, tier: b.tier.name, history: history.sort((x, y) => y.at.localeCompare(x.at)).slice(0, 10) }
+}
+
+export type DeskRules = { earnRate: number; maxDrinks: number }
+/** What the counter needs to say beforehand what a receipt is worth. */
+export async function loadDeskRules(): Promise<DeskRules> {
+  await requireStaff()
+  const [r] = await Promise.all([supabaseAdmin.from('settings').select('earn_rate, stamp_max_per_receipt').single()]), s = ok(r)
+  return { earnRate: s.earn_rate, maxDrinks: s.stamp_max_per_receipt }
 }
 
 // ---- catalogue ----

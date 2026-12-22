@@ -45,13 +45,13 @@ test('staff login: non-staff account is signed out with an error', async () => {
   user = { id: 'u2' }
   row = null
   const r = await staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))
-  expect(r).toEqual({ error: 'Not a staff account' })
+  expect(r).toEqual({ error: 'Akun ini bukan akun staf, atau sudah dimatikan.' })
   expect(signOut).toHaveBeenCalled()
 })
 
-test('staff login: active staff redirects to orders', async () => {
+test('staff login: active staff goes to the first page of their role', async () => {
   user = { id: 'u3' }
   row = { active: true }
-  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow('redirect:/staff/orders')
+  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow('redirect:/staff')
   expect(signOut).not.toHaveBeenCalled()
 })
