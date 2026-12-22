@@ -140,7 +140,7 @@ language sql stable set search_path = '' as $$
   where op.outlet_id = p_outlet and op.product_id = p_product and op.available and op.ingredient_cost > 0 and not p.archived and p.kind <> 'display'
 $$;
 
--- ---- joining and leaving ----
+-- ---- joining ----
 
 -- Called after the phone number was verified and the privacy policy accepted. Safe to call again.
 create function public.ensure_member(p_user uuid, p_phone text, p_name text, p_email text, p_birthday date) returns public.members
@@ -170,16 +170,6 @@ begin
   on conflict (source_key) do nothing;
   select * into m from public.members x where x.user_id = p_user;
   return m;
-end $$;
-
--- Erases the person but keeps orders, receipts and points for the books. Run by an admin on request.
-create function public.anonymize_member(p_member uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  perform private.lock_member(p_member);
-  update public.members m set name = '', email = null, phone = null, birthday = null where m.user_id = p_member;
-  delete from public.counter_redemptions c where c.member_id = p_member and c.status = 'requested';
-  delete from auth.users u where u.id = p_member;
 end $$;
 
 -- ---- stamp desk ----
@@ -310,7 +300,7 @@ create policy "own rows" on public.reward_claims for select to authenticated usi
 grant select on public.points_ledger, public.receipts, public.stamp_events, public.counter_redemptions, public.reward_claims to authenticated, service_role;
 grant execute on function public.member_balance(uuid, timestamptz) to authenticated, service_role;
 grant execute on function
-  public.ensure_member(uuid, text, text, text, date), public.anonymize_member(uuid),
+  public.ensure_member(uuid, text, text, text, date),
   public.save_receipt(uuid, uuid, text, text, int, int), public.redeem_free_drink(uuid, uuid, text),
   public.request_counter_redemption(uuid, text, int), public.confirm_counter_redemption(uuid, uuid),
   public.claim_birthday(uuid, timestamptz), public.adjust_points(uuid, uuid, int, text) to service_role;
