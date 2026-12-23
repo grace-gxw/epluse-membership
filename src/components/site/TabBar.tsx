@@ -1,32 +1,34 @@
 'use client'
-import { usePathname, useRouter } from 'next/navigation'
+import Link, { useLinkStatus } from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useSyncExternalStore } from 'react'
 import { useBag } from '@/lib/bag'
-import { bagCount, menuHref } from './nav'
+import { LAST_OUTLET, recall } from '@/lib/device'
+import { hasTabs, menuHref } from './nav'
+import { Icon } from './ui'
 
-const ICON = {
-  home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
-  menu: <path d="M5 5h14M5 12h14M5 19h9" />,
-  bag: <path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" />,
-  me: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></>,
+/** The tab that was just tapped pulses until its screen is there. */
+function Label({ n, children }: { n: 'home' | 'cup' | 'order' | 'me'; children: string }) {
+  const { pending } = useLinkStatus()
+  return <span className={pending ? 'wt' : ''}><Icon n={n} />{children}</span>
 }
 
-export function TabBar({ member }: { member: boolean }) {
+const noop = () => () => {}
+
+export function TabBar() {
   const path = usePathname()
-  const router = useRouter()
   const [bag] = useBag()
-  const n = bagCount(bag.lines)
-  const tab = (href: string, label: string, icon: keyof typeof ICON, on: boolean) => (
-    <button key={label} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => router.push(href)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">{ICON[icon]}</svg><em>{label}</em>
-    </button>
+  const last = useSyncExternalStore(noop, () => recall(LAST_OUTLET), () => null)
+  if (!hasTabs(path)) return null
+  const tab = (href: string, n: 'home' | 'cup' | 'order' | 'me', label: string, on: boolean) => (
+    <Link href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}><Label n={n}>{label}</Label></Link>
   )
   return (
-    <nav id="tb" aria-label="App">
-      {tab('/', 'Home', 'home', path === '/')}
-      {tab(menuHref(path, bag.outlet), 'Menu', 'menu', path.startsWith('/menu'))}
-      <button className="a-sc" aria-current={path === '/card' ? 'page' : undefined} onClick={() => router.push('/card')} aria-label="My stamp card"><span className="a-qi" /><em>Card</em></button>
-      {tab('/bag', 'Bag' + (n ? ' · ' + n : ''), 'bag', path === '/bag' || path === '/checkout')}
-      {tab(member ? '/me' : '/join', 'Me', 'me', path.startsWith('/me') || path.startsWith('/join'))}
+    <nav id="tabs" aria-label="App">
+      {tab('/home', 'home', 'Home', path === '/home')}
+      {tab(menuHref(path, last, bag.outlet), 'cup', 'Menu', path.startsWith('/menu'))}
+      {tab('/orders', 'order', 'Orders', path === '/orders')}
+      {tab('/me', 'me', 'Me', path === '/me')}
     </nav>
   )
 }

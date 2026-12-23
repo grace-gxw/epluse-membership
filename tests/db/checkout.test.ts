@@ -11,6 +11,8 @@ vi.mock('@/lib/midtrans', async (o) => ({ ...(await o<object>()), snapCreate: (.
 vi.mock('@/lib/supabase/admin', async () => ({ supabaseAdmin: (await import('./api')).api() }))
 vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => api(me) }))
 import { placeOrder, priceBagAction } from '@/app/(site)/checkout/actions'
+import { flatItems } from '@/lib/menu'
+import { loadMenuPage } from '@/lib/menu-data'
 
 const LATTE = [{ group: 'Temperature', choice: 'Hot', price: 0 }, { group: 'Sweetness', choice: 'Regular Sugar', price: 0 }, { group: 'Milk', choice: 'Oat Milk', price: 9000 }]
 const latte = { key: 'a', productId: 2003, qty: 2, options: LATTE, note: '', free: false, seenUnitPrice: 51000 }
@@ -79,6 +81,18 @@ test('oat milk is never free by accident: another name keeps its price, an archi
   await sql('update products set archived = true where id = 2027')
   expect(await placeOrder(order())).toEqual({ ok: false, error: 'bad_options' })
   await sql("update products set archived = false, name = 'Oat Milk (Additional)' where id = 2027")
+})
+test('oat milk sold out at one outlet: no longer a choice there, still one at the others', async () => {
+  me = (await newMember()).who
+  const milks = async (outlet: string) => flatItems((await loadMenuPage(outlet))!.menu).find((i) => i.id === 2003)!.groups.find((g) => g.name === 'Milk')!.choices.map((c) => c.name)
+  await sql("update outlet_products set available = false where outlet_id = 'gmp' and product_id = 2027")
+  expect(await milks('gmp')).toEqual(['Regular Milk'])
+  expect(await placeOrder(order())).toEqual({ ok: false, error: 'bad_options' })
+  const plain = { ...latte, options: LATTE.map((o) => (o.group === 'Milk' ? { ...o, choice: 'Regular Milk', price: 0 } : o)), seenUnitPrice: 42000 }
+  expect(await placeOrder(order({ lines: [plain], seenTotal: 84000 }))).toMatchObject({ ok: true })
+  expect(await milks('tri')).toEqual(['Regular Milk', 'Oat Milk'])
+  expect(await placeOrder(order({ outlet: 'tri' }))).toMatchObject({ ok: true })
+  await sql("update outlet_products set available = true where outlet_id = 'gmp' and product_id = 2027")
 })
 test('a guest, a sold-out item and an outlet that is switched off', async () => {
   me = anon

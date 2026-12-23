@@ -1,7 +1,10 @@
 import { rp } from './money'
 import type { DeskEntry } from './office-data'
+import { drinkGroups, type Choice } from './options'
 import type { Order, OrderStatus } from './orders'
+import { normalizePhone } from './phone'
 import type { PromoRow, PromoType } from './promos'
+import { parseQr } from './qr'
 
 // What the back office says, in Indonesian. No server code in here, so the client may use it too.
 
@@ -73,6 +76,10 @@ export function paidTag(o: Pick<Order, 'payment' | 'paymentStatus'>): Tag {
 
 export const serviceText = (o: Pick<Order, 'service'>): string => (o.service === 'dine_in' ? 'Makan di tempat' : 'Bawa pulang')
 
+const usual = drinkGroups({ temps: 'both', sugar: true, ice: true, milk: true }, 0).filter((g) => g.name !== 'Temperature').map((g) => g.default)
+/** What the bar has to do differently: "Iced, Less Sugar". Regular sugar, ice and milk go without saying. */
+export const choiceText = (options: Choice[]): string => options.map((o) => o.choice).filter((c) => !usual.includes(c)).join(', ')
+
 export function cancelText(o: Pick<Order, 'pickupName' | 'total' | 'pointsUsed' | 'paymentStatus'>): string {
   const back = o.pointsUsed ? `${o.pointsUsed} poin kembali ke ${o.pickupName}.` : ''
   if (!o.total) return `Pesanan ini dibayar dengan poin. ${back}`.trim()
@@ -90,11 +97,21 @@ export function refundText(o: Pick<Order, 'pickupName' | 'total' | 'payment' | '
 
 const LEDGER: Record<string, string> = {
   welcome: 'Poin selamat datang', order_earn: 'Pesanan di aplikasi', redeem_hold: 'Ditukar di pesanan', redeem_release: 'Poin dari pesanan yang batal', redeem_counter: 'Ditukar di kasir',
-  earn_reverse: 'Pesanan di-refund', birthday: 'Hadiah ulang tahun', adjust: 'Koreksi poin', stamp: 'Stamp dari struk', redeem: 'Minuman gratis',
+  earn_reverse: 'Pesanan di-refund', birthday: 'Hadiah ulang tahun', adjust: 'Koreksi poin', redeem: 'Minuman gratis',
 }
 export function ledgerText(e: DeskEntry): { what: string; change: string } {
-  const n = 'qty' in e ? (e.kind === 'redeem' ? -e.qty : e.qty) : e.points
-  return { what: e.kind === 'receipt_earn' && 'receiptNo' in e ? `Struk ${e.receiptNo}` : LEDGER[e.kind] ?? e.kind, change: `${n < 0 ? '−' : '+'}${Math.abs(n)} ${'qty' in e ? 'stamp' : 'poin'}` }
+  const change = ([[e.points, 'poin'], [e.stamps, 'stamp']] as const).filter(([n]) => n).map(([n, unit]) => `${n < 0 ? '−' : '+'}${Math.abs(n)} ${unit}`)
+  return { what: e.receiptNo ? `Struk ${e.receiptNo}` : LEDGER[e.kind] ?? e.kind, change: change.join(', ') }
+}
+
+/** Who is meant at the stamp desk: a scanned QR code, a member code in any spelling, or a phone number. */
+export function memberKey(text: string): { code: string; requestId?: string } | { phone: string } {
+  const qr = parseQr(text)
+  if (qr) return qr
+  const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^(?:EE)?(.{4})(.{4})$/)
+  if (code) return { code: `EE-${code[1]}-${code[2]}` }
+  const phone = normalizePhone(text)
+  return phone ? { phone } : { code: text.trim().toUpperCase() }
 }
 
 // ---- catalogue and promos ----

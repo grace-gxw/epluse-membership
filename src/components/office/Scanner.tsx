@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { parseQr } from '@/lib/qr'
 
 const read = async (source: CanvasImageSource, w: number, h: number): Promise<string | null> => {
   if (!w || !h) return null
@@ -11,10 +12,17 @@ const read = async (source: CanvasImageSource, w: number, h: number): Promise<st
   return jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data || null
 }
 
-/** Reads one QR code with the camera, or from a photo when there is no camera. The picture never leaves the device. */
+const OPENING = 'Membuka kamera…', NOT_OURS = 'QR itu bukan kode member E+E. Minta member membuka kartunya di aplikasi.'
+/** Why there is no picture, by the name of the browser's error. No `mediaDevices` at all, as on a page without https, is a TypeError. */
+const problem = (name: string): string =>
+  name === 'NotAllowedError' ? 'Kamera belum diizinkan untuk halaman ini. Izinkan lewat ikon di sebelah alamat halaman, lalu coba lagi.'
+    : name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'TypeError' ? 'Tidak ada kamera yang bisa dipakai di perangkat ini.'
+      : name === 'NotReadableError' ? 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu coba lagi.' : 'Kamera tidak bisa dibuka.'
+
+/** Reads one QR code of a member with the camera, or from a photo when there is no camera. The picture never leaves the device. */
 export function Scanner({ onRead }: { onRead: (text: string) => void }) {
   const video = useRef<HTMLVideoElement>(null), done = useRef(onRead)
-  const [say, setSay] = useState('Membuka kamera…'), [bad, setBad] = useState('')
+  const [say, setSay] = useState(OPENING), [bad, setBad] = useState(''), [round, setRound] = useState(0)
   useEffect(() => { done.current = onRead })
   useEffect(() => {
     let off = false, stream: MediaStream | undefined, timer: ReturnType<typeof setTimeout>
@@ -22,7 +30,9 @@ export function Scanner({ onRead }: { onRead: (text: string) => void }) {
       const v = video.current
       const text = v && (await read(v, v.videoWidth, v.videoHeight).catch(() => null))
       if (off) return
-      if (text) done.current(text); else timer = setTimeout(look, 200)
+      if (text && parseQr(text)) return done.current(text)
+      if (text) setBad(NOT_OURS)
+      timer = setTimeout(look, 200)
     }
     void (async () => {
       try {
@@ -33,21 +43,29 @@ export function Scanner({ onRead }: { onRead: (text: string) => void }) {
         await video.current!.play()
         setSay('')
         void look()
-      } catch { if (!off) setSay('Kamera tidak bisa dibuka. Izinkan kamera di browser ini, atau unggah foto QR-nya.') }
+      } catch (e) { if (!off) setSay(problem(e instanceof Error ? e.name : '')) }
     })()
     return () => { off = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()) }
-  }, [])
-  const photo = async (file: File | undefined) => {
+  }, [round])
+  const photo = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]
     if (!file) return
     setBad('')
     const text = await createImageBitmap(file).then((b) => read(b, b.width, b.height)).catch(() => null)
-    if (text) onRead(text); else setBad('Tidak ada kode QR yang terbaca di foto itu. Coba foto yang lebih dekat dan terang.')
+    if (text && parseQr(text)) return onRead(text)
+    input.value = '' // so the same photo can be chosen again
+    setBad(text ? NOT_OURS : 'Tidak ada kode QR yang terbaca di foto itu. Coba foto yang lebih dekat dan terang.')
   }
   return (
     <>
-      <div className="cam"><video ref={video} muted playsInline aria-label="Gambar kamera" hidden={!!say} /><span role="status">{say}</span></div>
-      <p className="hint">Arahkan kamera ke kode QR di HP member.</p>
-      <label>Atau unggah foto kode QR<input type="file" accept="image/*" onChange={(e) => void photo(e.target.files?.[0])} /></label>
+      <div className="cam">
+        <video ref={video} muted playsInline aria-label="Gambar kamera" hidden={!!say} />
+        {!say && <i />}
+        <span role="status">{say}</span>
+        {say && say !== OPENING && <button className="btn ln" type="button" onClick={() => { setSay(OPENING); setRound(round + 1) }}>Coba lagi</button>}
+      </div>
+      <p className="hint">{!say || say === OPENING ? 'Arahkan kamera ke kode QR di HP member.' : 'Tanpa kamera, ketik kode yang tertulis di bawah QR kartu member.'}</p>
+      <label>Atau unggah foto kode QR<input type="file" accept="image/*" onChange={(e) => void photo(e.currentTarget)} /></label>
       <p className="err" role="alert">{bad}</p>
     </>
   )

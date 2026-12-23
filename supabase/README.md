@@ -52,8 +52,9 @@ npm run db:types
    node --env-file=.env.local scripts/create-admin.mjs <email> <nama>
    ```
 
-6. Midtrans: isi Notification URL dengan `https://<domain>/api/payments/midtrans/notify`. Mulai dengan kunci sandbox.
-7. Vercel: isi variabel yang sama dan `CRON_SECRET`. Tugas pembersihan tiap 10 menit (`vercel.json`) butuh paket Pro.
+6. Domain: isi `NEXT_PUBLIC_ROOT_DOMAIN` dengan domainnya (tanpa `https://`) dan `NEXT_PUBLIC_SITE_URL` dengan `https://app.<domain>`. Di Vercel, tambahkan empat alamat ke proyek yang sama: domainnya sendiri, `app.`, `staff.`, dan `office.`.
+7. Midtrans: isi Notification URL dengan `https://<domain>/api/payments/midtrans/notify`. Mulai dengan kunci sandbox.
+8. Vercel: isi variabel yang sama dan `CRON_SECRET`. Tugas pembersihan tiap 10 menit (`vercel.json`) butuh paket Pro.
 
 Coba ini di proyek asli sebelum dibuka, karena tidak bisa diuji di komputer:
 

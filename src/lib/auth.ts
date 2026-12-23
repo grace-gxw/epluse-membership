@@ -12,7 +12,7 @@ export type Gate =
 
 /** Open-redirect guard: only same-site absolute paths. */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/'
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/home'
 }
 
 export function memberGate(user: { id: string; phone?: string } | null, member: Member | null): Gate {

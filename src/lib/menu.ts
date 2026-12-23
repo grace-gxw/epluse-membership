@@ -5,6 +5,8 @@ import { pointsPrice, unitPrice, type BagLine, type CatalogueItem } from './pric
 
 export const MAX_QTY = 20
 export const MAX_NOTE = 140
+/** The item behind the oat milk choice of every drink: its price is the extra charge. By number, because management can rename it. Nobody orders it by itself, so the menu leaves it out. */
+export const OAT_MILK = 2027
 
 /** One orderable product at one outlet, as the menu pages need it. Plain data, so it can cross to the client. */
 export type MenuItem = {
@@ -12,12 +14,9 @@ export type MenuItem = {
   kind: 'drink' | 'food'
   price: number; memberDiscount: number; available: boolean
   groups: OptionGroup[]
-  /** A drink with its own choices opens the customization panel; everything else has a page. */
-  panel: boolean
   /** Points that buy one item, or null when it cannot be redeemed. */
   pts: number | null
-  tag: 'new' | 'signature' | null
-  pair: number | null
+  isNew: boolean
 }
 export type MenuCategory = { name: string; items: MenuItem[] }
 export type MenuData = { outlet: { id: string; name: string; sub: string }; categories: MenuCategory[] }
@@ -33,14 +32,13 @@ export function buildMenu(d: {
     for (const p of d.products) {
       const it = d.items.get(p.id)
       // Display-only products (cakes, pastries) have no price at an outlet and are not listed.
-      if (p.category_id !== c.id || !it || !it.orderable || it.archived || p.kind === 'display') continue
+      if (p.category_id !== c.id || !it || !it.orderable || it.archived || p.kind === 'display' || p.id === OAT_MILK) continue
       items.push({
         id: p.id, name: it.name, category: c.name, desc: p.description, img: p.image_path, kind: p.kind,
         price: it.price, memberDiscount: it.memberDiscount, available: it.available,
-        groups: d.groups.get(p.id) ?? [], panel: p.kind === 'drink' && !!p.drink_profile,
+        groups: d.groups.get(p.id) ?? [],
         pts: pointsPrice(it.ingredientCost, d.pointsDivisor),
-        tag: NEW_IDS.includes(p.id) ? 'new' : /signature/i.test(c.name) ? 'signature' : null,
-        pair: p.pair_product_id,
+        isNew: NEW_IDS.includes(p.id),
       })
     }
     if (items.length) categories.push({ name: c.name, items })
@@ -56,8 +54,6 @@ export function searchMenu(cats: MenuCategory[], q: string): MenuCategory[] {
   if (!s) return cats
   return cats.map((c) => ({ ...c, items: c.items.filter((i) => i.name.toLowerCase().includes(s)) })).filter((c) => c.items.length)
 }
-
-export const categoryId = (name: string) => 'c-' + name.replace(/\W/g, '')
 
 const asItem = (m: MenuItem): CatalogueItem => ({ id: m.id, name: m.name, price: m.price, available: m.available, archived: false,
   orderable: true, ingredientCost: null, memberDiscount: m.memberDiscount })
@@ -100,6 +96,17 @@ export function choicesOf(groups: OptionGroup[], sel: Selection): Choice[] {
   return out
 }
 
+/** What is wrong with a line of the bag today, or null. The server refuses such an order, so the customer has to change it first. */
+export function lineProblem(m: MenuItem, l: Pick<BagLine, 'options'>): string | null {
+  if (!m.available) return 'Sold out today'
+  for (const o of l.options) {
+    const now = m.groups.find((g) => g.name === o.group)?.choices.find((c) => c.name === o.choice)
+    if (!now) return `${o.choice} is not available today`
+    if (now.price !== o.price) return `${o.choice} has a new price, choose it again`
+  }
+  return null
+}
+
 export function buildLine(m: MenuItem, sel: Selection, qty: number, note: string, o: { free?: boolean; isMember: boolean }):
   { line: Omit<BagLine, 'key'>; error: string | null } {
   const options = choicesOf(m.groups, sel)
@@ -132,6 +139,3 @@ export const committedPoints = (lines: Pick<BagLine, 'productId' | 'qty' | 'free
 export function mergePairs(productId: number, manual: number | null, ranked: number[], onSale: Set<number>): number[] {
   return [...new Set([...(manual ? [manual] : []), ...ranked])].filter((id) => id !== productId && onSale.has(id)).slice(0, 3)
 }
-
-/** "1 item" / "7 items": every item listed in the category, photo cards and text rows alike. */
-export const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`

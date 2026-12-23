@@ -10,8 +10,9 @@ const reached = () => fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store',
 /**
  * Loads the page's data again when rows of this table change. If the live line is down it asks every 15 seconds instead of every minute.
  * `lost`: shown while the server cannot be reached, for pages where old data is a problem.
+ * `hidden`: goes on behind another tab, for pages whose title says that something waits.
  */
-export function LiveRefresh({ table, filter, lost }: { table: 'orders' | 'points_ledger' | 'stamp_events'; filter?: string; lost?: string }) {
+export function LiveRefresh({ table, filter, lost, hidden }: { table: 'orders' | 'points_ledger' | 'stamp_events'; filter?: string; lost?: string; hidden?: boolean }) {
   const router = useRouter()
   const [away, setAway] = useState(false)
   useEffect(() => {
@@ -20,7 +21,7 @@ export function LiveRefresh({ table, filter, lost }: { table: 'orders' | 'points
     // Without a connection router.refresh() turns into a full page load, which ends on the browser's own error page. So ask first.
     const go = async () => {
       ticks = 0
-      if (document.visibilityState !== 'visible') return
+      if (!hidden && document.visibilityState !== 'visible') return
       off = !(await reached())
       if (closed) return
       setAway(off)
@@ -39,6 +40,6 @@ export function LiveRefresh({ table, filter, lost }: { table: 'orders' | 'points
       window.removeEventListener('offline', go)
       void sb.removeChannel(channel)
     }
-  }, [router, table, filter])
+  }, [router, table, filter, hidden])
   return away && lost ? <p className="lost" role="alert">{lost}</p> : null
 }

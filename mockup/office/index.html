@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id" data-gaya="hp">
+<head>
+<meta charset="utf-8">
+<title>E+E back office mockup</title>
+<meta name="claude:search" content="Clickable back office mockup for a coffee shop with six outlets, in two separate parts. Outlet staff only get a live order board, where they can also mark items sold out, and a counter for stamps and points. Management gets sales reports, every order with refunds, the menu catalogue with prices and photos, promotions with banners, and settings with accounts. Black and white, with product photos; all numbers are samples.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="gaya.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell" id="shell">
+  <header class="side">
+    <img class="logo" src="img/logo-black.png" alt="E+E Coffee Kitchen">
+    <nav id="nav" aria-label="Back office"></nav>
+    <div class="me" id="me"></div>
+  </header>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<div class="mock" role="group" aria-label="Kontrol mockup">
+  <span>Lihat bagian</span><button data-a="role" data-v="staff">Staf</button><button data-a="role" data-v="admin">Manajemen</button><i></i><button data-a="incoming">Tambah pesanan contoh</button>
+</div>
+<script src="data.js"></script>
+<script src="office.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+/* Colours, type and corners of the landing page and the phone app, from the black and white look of mockup/gaya.css. The back office has the same ones in office.css. */
+:root{color-scheme:light;
+--ink:#121212;--mut:#5f5f5c;--mut2:#4e4e4b;--line:#dcdcd9;--ivory:#f4f4f2;--tint:#ebebe8;--shelf:#fff;--brown:#8f5320;--ok:#2f6b3f;--bad:#a3261b;
+--cta:#121212;--cta2:#3b3b39;--dark:#121212;--darkm:#c9c9c6;--glow:#e3a467;--disc:#121212;--soft:#c9c9c5;--fill:#d8d8d4;
+--r:4px;--rb:28px;--rp:4px;--sans:var(--font-outfit),system-ui,sans-serif;--disp:var(--sans);--dw:600;--ls:-.018em}

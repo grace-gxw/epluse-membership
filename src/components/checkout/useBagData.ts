@@ -5,10 +5,13 @@ import { priceBagAction } from '@/app/(site)/checkout/actions'
 import { useBag } from '@/lib/bag'
 import { localTotals, noticeText, splitNotices } from '@/lib/checkout'
 import { errorMessage } from '@/lib/errors'
-import type { Notice } from '@/lib/pricing'
+import { lineProblem } from '@/lib/menu'
+import type { BagLine, Notice } from '@/lib/pricing'
 
 type Priced = Awaited<ReturnType<typeof priceBagAction>>
 const noop = () => () => {}
+/** Changes the customer has not read in the bag yet. They go along from the menu to checkout. */
+let unread: Notice[] = []
 
 /** False while the server renders and during hydration, when the bag in storage is not known yet. */
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false)
@@ -19,11 +22,12 @@ export function useBagData() {
   const hydrated = useHydrated()
   const [ctx, setCtx] = useState<BagContext | null>(null)
   const [priced, setPriced] = useState<{ sig: string; data: Priced } | null>(null)
-  const [changes, setChanges] = useState<Notice[]>([])
+  const [changes, setChanges] = useState<Notice[]>(() => unread)
   const [failed, setFailed] = useState(false)
   const [again, setAgain] = useState(0)
 
   const outlet = bag.outlet
+  const tell = useCallback((ns: Notice[]) => setChanges((c) => (unread = [...c, ...ns])), [])
   const ids = useMemo(() => [...new Set(bag.lines.map((l) => l.productId))].sort((a, b) => a - b), [bag.lines])
   const idsSig = ids.join(',')
   const sig = outlet ? outlet + '|' + JSON.stringify(bag.lines) : ''
@@ -48,7 +52,7 @@ export function useBagData() {
         setPriced({ sig, data })
         const s = splitNotices(data.notices)
         if (s.changes.length) {
-          setChanges((c) => [...c, ...s.changes])
+          tell(s.changes)
           dispatch({ type: 'sync', drop: s.drop, dropFree: s.dropFree, reprice: s.reprice })
         }
       })
@@ -56,7 +60,7 @@ export function useBagData() {
     return () => { live = false }
     // sig covers outlet and lines
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, again, dispatch])
+  }, [sig, again, dispatch, tell])
 
   const current = priced && priced.sig === sig ? priced.data : null
   const items = useMemo(() => new Map((ctx?.items ?? []).map((m) => [m.id, m])), [ctx])
@@ -64,19 +68,21 @@ export function useBagData() {
     ? { subtotal: current.total - current.fee + current.promoDiscount, promo: current.promo && { name: current.promo.name, discount: current.promoDiscount }, fee: current.fee, total: current.total, pointsEarned: current.pointsEarned, pointsUsed: current.pointsUsed }
     : { ...localTotals(bag.lines, ctx?.fee ?? 0, ctx?.earnRate || 1), promo: null, pointsUsed: 0 }
   const unit = (key: string, seen: number) => current?.lines.find((l) => l.key === key)?.unitPrice ?? seen
-  const soldOut = bag.lines.some((l) => items.get(l.productId)?.available === false)
+  const problem = (l: BagLine) => { const m = items.get(l.productId); return m ? lineProblem(m, l) : null }
   const text = (n: Notice) => noticeText(n, items.get(n.productId)?.name)
   const notes = [...new Set([...changes.map(text), ...(current?.notices.filter((n) => n.kind === 'sold_out').map(text) ?? [])])]
 
   return {
-    bag, dispatch, hydrated, ctx, items, totals, unit, soldOut, notes, failed: failed ? errorMessage('') : '',
+    bag, dispatch, hydrated, ctx, items, totals, unit, problem, notes,
+    /** Something in the bag has to be changed or taken out before it can be ordered. */
+    stuck: bag.lines.some((l) => !!problem(l)), failed: failed ? errorMessage('') : '',
     /** Server notices from a refused order: shown with the others, and the bag is priced again. */
     refuse: useCallback((ns: Notice[]) => {
       const s = splitNotices(ns)
-      setChanges((c) => [...c, ...s.changes])
+      tell(s.changes)
       dispatch({ type: 'sync', drop: s.drop, dropFree: s.dropFree, reprice: s.reprice })
       setAgain((n) => n + 1)
-    }, [dispatch]),
-    clearChanges: useCallback(() => setChanges([]), []),
+    }, [dispatch, tell]),
+    clearChanges: useCallback(() => { unread = []; setChanges([]) }, []),
   }
 }

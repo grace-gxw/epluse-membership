@@ -2,26 +2,24 @@
 import { z } from 'zod'
 import { requireStaff } from '@/lib/auth'
 import { failed, type Result } from '@/lib/errors'
-import { deskMember } from '@/lib/office-data'
-import { parseQr } from '@/lib/qr'
+import { deskMember, deskRequest, type DeskRequest } from '@/lib/office-data'
+import { memberKey } from '@/lib/office-text'
 import { OutletId, receiptNo } from '@/lib/schemas'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
 type Desk = NonNullable<Awaited<ReturnType<typeof deskMember>>>
-export type Request = { id: string; item: string; points: number; status: string; outlet: { id: string; name: string } }
 
-/** The member behind a scanned QR code or a typed member code, and the item they want to redeem if the code carries one. */
-export async function findMember(outlet: string, text: string): Promise<Result<{ member: Desk; request: Request | null }>> {
+/**
+ * The member behind a scanned QR code, a typed member code or a phone number, and the item they want for their points.
+ * `asked`: the scanned code was made to redeem that item; without a request it is no longer valid.
+ */
+export async function findMember(outlet: string, text: string): Promise<Result<{ member: Desk; request: DeskRequest | null; asked: boolean }>> {
   await requireStaff({ outlet: OutletId.parse(outlet) })
-  const typed = z.string().parse(text).slice(0, 200)
-  const qr = parseQr(typed) ?? { code: typed.trim().toUpperCase() }
-  const member = await deskMember(qr.code)
+  const key = memberKey(z.string().parse(text).slice(0, 200))
+  const member = await deskMember(key)
   if (!member) return { ok: false, error: 'not_found' }
-  if (!z.uuid().safeParse(qr.requestId).success) return { ok: true, member, request: null }
-  const { data, error } = await supabaseAdmin.from('counter_redemptions').select('id, points, status, product:products(name), outlet:outlets(id, name)')
-    .eq('id', qr.requestId!).eq('member_id', member.id).maybeSingle()
-  if (error) return failed(error)
-  return { ok: true, member, request: data && { id: data.id, item: data.product.name, points: data.points, status: data.status, outlet: data.outlet } }
+  const id = 'requestId' in key ? key.requestId : undefined
+  return { ok: true, member, asked: !!id, request: id && !z.uuid().safeParse(id).success ? null : await deskRequest(member.id, id) }
 }
 
 const Receipt = z.object({ outlet: OutletId, memberId: z.uuid(), receiptNo: z.string().max(60).transform(receiptNo), amount: z.number().int().min(0), drinks: z.number().int().min(0) })

@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { profileAction } from '@/app/(site)/join/profile/actions'
+import { officeLoginAction } from '@/app/(office)/office/login/actions'
 import { staffLoginAction } from '@/app/(staff)/staff/login/actions'
 
 const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.append(k, v); return f }
@@ -57,9 +58,16 @@ test('staff login: non-staff account is signed out with an error', async () => {
   expect(signOut).toHaveBeenCalled()
 })
 
-test('staff login: active staff goes to the first page of their role', async () => {
+test('staff login: each kind of account has its own door', async () => {
+  const typed = { email: 'a@b.co', password: 'x' }
   user = { id: 'u3' }
-  row = { active: true }
-  await expect(staffLoginAction({}, fd({ email: 'a@b.co', password: 'x' }))).rejects.toThrow(/^redirect:\/staff$/)
+  row = { active: true, role: 'staff' }
+  await expect(staffLoginAction({}, fd(typed))).rejects.toThrow(/^redirect:\/staff$/)
   expect(signOut).not.toHaveBeenCalled()
+  expect(await officeLoginAction({}, fd(typed))).toEqual({ error: 'Ini akun staf outlet. Masuk di halaman staf.' })
+  expect(signOut).toHaveBeenCalledTimes(1)
+  row = { active: true, role: 'admin' }
+  await expect(officeLoginAction({}, fd(typed))).rejects.toThrow(/^redirect:\/office$/)
+  expect(await staffLoginAction({}, fd(typed))).toEqual({ error: 'Ini akun manajemen. Masuk di halaman manajemen.' })
+  expect(signOut).toHaveBeenCalledTimes(2)
 })

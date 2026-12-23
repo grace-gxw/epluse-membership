@@ -12,7 +12,9 @@ export async function setStatus(orderId: string, to: string, receipt?: string): 
   const staff = await requireStaff()
   const p = Move.safeParse({ id: orderId, to, receipt })
   if (!p.success) return { ok: false, error: 'bad_request' }
-  const { error } = await supabaseAdmin.rpc('set_order_status', { p_actor: staff.userId, p_order: p.data.id, p_to: p.data.to, p_receipt_no: receiptNo(p.data.receipt ?? '') || null })
+  const typed = p.data.receipt?.trim(), no = receiptNo(typed ?? '')
+  if (typed && !no) return { ok: false, error: 'invalid_receipt' }
+  const { error } = await supabaseAdmin.rpc('set_order_status', { p_actor: staff.userId, p_order: p.data.id, p_to: p.data.to, p_receipt_no: no || null })
   return error ? failed(error) : { ok: true }
 }
 

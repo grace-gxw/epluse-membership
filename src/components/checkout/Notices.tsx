@@ -1,7 +1,6 @@
 import { headsUp } from '@/lib/checkout'
 
-/** "Heads up: ..." above the bag when something in it changed or ran out. */
+/** What changed in the bag since it was filled: a new price, something sold out. */
 export function Notices({ notes }: { notes: string[] }) {
-  if (!notes.length) return null
-  return <div className="o-warn" role="status">{headsUp(notes)}</div>
+  return notes.length ? <p className="note" role="status">{headsUp(notes)}</p> : null
 }

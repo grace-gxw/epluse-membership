@@ -1,11 +1,15 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { moveTo } from '@/lib/hosts'
 
 export async function proxy(req: NextRequest) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) { // file mode (see lib/file-data.ts): no session to refresh
-    const p = req.nextUrl.pathname
-    return p.startsWith('/staff') && p !== '/staff/login' ? NextResponse.redirect(new URL('/staff/login', req.url)) : NextResponse.next()
-  }
+  const p = req.nextUrl.pathname, host = req.headers.get('host') ?? req.nextUrl.host
+  const go = (to: string) => NextResponse.redirect(new URL(to, `${req.nextUrl.protocol}//${host}`))
+  const elsewhere = moveTo(host, p)
+  if (elsewhere) return go(elsewhere + req.nextUrl.search)
+  if (p === '/') return NextResponse.next() // the landing page has no accounts
+  const area = /^\/(staff|office)(?=\/|$)/.exec(p)?.[0], login = area && p !== area + '/login' ? area + '/login' : null
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return login ? go(login) : NextResponse.next() // file mode (see lib/file-data.ts): no session to refresh
   let res = NextResponse.next({ request: req })
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
@@ -18,10 +22,7 @@ export async function proxy(req: NextRequest) {
     },
   })
   const { data: { user } } = await sb.auth.getUser()
-  const p = req.nextUrl.pathname
-  if (!user && p.startsWith('/staff') && p !== '/staff/login') {
-    return NextResponse.redirect(new URL('/staff/login', req.url))
-  }
+  if (!user && login) return go(login)
   return res
 }
 

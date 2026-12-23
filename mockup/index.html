@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E+E ordering app mockup</title>
+<meta name="claude:search" content="Clickable phone mockup of a coffee ordering and membership app: home with stacked promotion banners, pickup menu with a category rail, drink options, checkout, order tracking, points, rewards and stamp card. The viewer taps through a full order and reads beside each screen which coffee apps inspired it. A switch changes the look between black and white, caramel, ube purple and the earlier cream version; hand-drawn cups and product photos in all of them.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600&family=Figtree:wght@400;500;600&family=Fredoka:wght@500&family=Gabarito:wght@600&family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="gaya.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage">
+  <nav class="jump" aria-label="Layar mockup">
+    <h1>Aplikasi pesan e+e</h1>
+    <p class="intro">Ketuk di dalam ponsel, atau lompat ke layar di bawah.</p>
+    <div class="jl" id="jump"></div>
+    <div class="who" role="group" aria-label="Lihat sebagai">
+      <button id="asMember" data-a="as" data-v="1">Member</button><button id="asGuest" data-a="as" data-v="0">Tamu</button>
+    </div>
+    <div class="who" role="group" aria-label="Tanggal contoh">
+      <button data-a="day" data-v="2026-12-28">28 Des</button><button data-a="day" data-v="2027-01-05">5 Jan</button>
+    </div>
+    <div class="gy" id="gaya" role="group" aria-label="Pilihan gaya"></div>
+  </nav>
+  <main class="phone" id="phone" aria-label="Mockup aplikasi">
+    <div id="view"></div>
+    <div id="bar"></div>
+    <nav id="tabs" aria-label="App"></nav>
+    <div id="sheet"></div>
+    <div id="toast" role="status"></div>
+  </main>
+  <aside class="notes" id="notes" aria-live="polite"></aside>
+</div>
+<script src="qrcode.js"></script>
+<script src="data.js"></script>
+<script src="gaya.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

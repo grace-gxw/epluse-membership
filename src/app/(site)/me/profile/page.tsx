@@ -1,16 +1,10 @@
-import Link from 'next/link'
 import { ProfileForm } from '@/components/member/ProfileForm'
+import { Top } from '@/components/site/ui'
 import { requireMember } from '@/lib/auth'
 
-export const metadata = { title: 'My details · E+E' }
+export const metadata = { title: 'Profile · E+E' }
 
 export default async function ProfilePage() {
   const m = await requireMember('/me/profile')
-  return (
-    <div className="wrap pgx acc ac-narrow">
-      <Link href="/me" className="ac-back">← My pass</Link>
-      <h1 className="sf">My details</h1>
-      <ProfileForm name={m.name} email={m.email ?? ''} birthday={m.birthday ?? ''} phone={m.phone} />
-    </div>
-  )
+  return <><Top title="Profile and birthday" back="/me" /><div className="pad"><ProfileForm name={m.name} email={m.email ?? ''} birthday={m.birthday ?? ''} phone={m.phone} /></div></>
 }

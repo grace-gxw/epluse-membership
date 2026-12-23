@@ -21,18 +21,24 @@ export async function loadBalances(sb: typeof supabaseAdmin | Awaited<ReturnType
   }
 }
 
+/** Whether this year's birthday reward is there, still to come or already had. */
+export async function birthdayOf(sb: Awaited<ReturnType<typeof supabaseServer>>, member: Member): Promise<Birthday> {
+  const today = jakartaDate(new Date())
+  const claim = await sb.from('reward_claims').select('period').eq('member_id', member.userId).eq('kind', 'birthday').eq('period', today.slice(0, 4)).maybeSingle()
+  if (claim.error) throw new Error(claim.error.message)
+  return claim.data ? 'claimed' : !member.birthday ? 'unknown' : member.birthday.slice(5, 7) === today.slice(5, 7) ? 'claimable' : 'later'
+}
+
 /** What the member pages show, read as the member: the database gives them only their own rows. */
 export async function loadMe(member: Member) {
   const sb = await supabaseServer()
-  const today = jakartaDate(new Date())
-  const [balances, ledger, stamps, claim] = await Promise.all([
+  const [balances, ledger, stamps, birthday] = await Promise.all([
     loadBalances(sb, member.userId),
     sb.from('points_ledger').select('created_at, kind, points, receipt_no, note, outlet:outlets(name), order:orders(ref)').eq('member_id', member.userId).order('id', { ascending: false }).limit(50),
     sb.from('stamp_events').select('created_at, kind, qty, outlet:outlets(name)').eq('member_id', member.userId).order('id', { ascending: false }).limit(50),
-    sb.from('reward_claims').select('period').eq('member_id', member.userId).eq('kind', 'birthday').eq('period', today.slice(0, 4)).maybeSingle(),
+    birthdayOf(sb, member),
   ])
-  for (const r of [ledger, stamps, claim]) if (r.error) throw new Error(r.error.message)
-  const birthday: Birthday = claim.data ? 'claimed' : !member.birthday ? 'unknown' : member.birthday.slice(5, 7) === today.slice(5, 7) ? 'claimable' : 'later'
+  for (const r of [ledger, stamps]) if (r.error) throw new Error(r.error.message)
   return {
     member, ...balances, birthday,
     history: ledger.data!.map((l): PointsEntry => ({ at: l.created_at, kind: l.kind, points: l.points, outlet: l.outlet?.name ?? null, orderRef: l.order?.ref ?? null, receiptNo: l.receipt_no, note: l.note })),

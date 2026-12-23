@@ -1,6 +1,7 @@
 import 'server-only'
+import { cache } from 'react'
 import { requireStaff } from './auth'
-import { loadBalances, type StampEntry } from './member-data'
+import { loadBalances } from './member-data'
 import { ORDER_COLUMNS, toOrder, type Order, type OrderRow } from './orders'
 import type { DrinkProfile, OptionGroup } from './options'
 import { pointsPrice } from './pricing'
@@ -26,6 +27,12 @@ export async function loadBoard(outlet: string): Promise<{ orders: OfficeOrder[]
   const [orders, stock] = await Promise.all([
     supabaseAdmin.from('orders').select(OFFICE_ORDER).eq('outlet_id', outlet).in('status', OPEN).order('created_at'), stockOf(outlet)])
   return { orders: ok(orders).map(toOffice), soldOut: stock.filter((s) => !s.available).map(({ id, name }) => ({ id, name })) }
+}
+
+/** The new orders at this outlet, for the message when one comes in while the board is not open. */
+export async function loadNew(outlet: string): Promise<{ id: string; ref: string; name: string }[]> {
+  await requireStaff({ outlet })
+  return ok(await supabaseAdmin.from('orders').select('id, ref, name:pickup_name').eq('outlet_id', outlet).eq('status', 'received').order('created_at').limit(1000))
 }
 
 /** Finished, cancelled and refunded orders of the last seven days, newest first. */
@@ -66,27 +73,45 @@ export async function loadAllOrders(f: { outlet: string | null; show: OrderFilte
 }
 
 /** What waits: new orders at this outlet, or without an outlet (management) the refunds that are due. */
-export async function loadWaiting(outlet: string | null): Promise<number> {
+export const loadWaiting = cache(async (outlet: string | null): Promise<number> => { // asked for by the menu and by the title of the tab
   await requireStaff(outlet ? { outlet } : { admin: true })
   const q = supabaseAdmin.from('orders').select('id')
   return ok(await (outlet ? q.eq('outlet_id', outlet).eq('status', 'received') : q.eq('status', 'cancelled').eq('payment_status', 'paid')).limit(1000)).length
-}
+})
 
 // ---- stamp desk ----
 
-export type DeskEntry = StampEntry | { at: string; kind: string; points: number; outlet: string | null; receiptNo: string | null }
+/** One line of the history. A receipt gives points and stamps at once. */
+export type DeskEntry = { at: string; kind: string; points: number; stamps: number; outlet: string | null; receiptNo: string | null }
 /** A member as the counter sees them. Call only after the staff check. */
-export async function deskMember(code: string) {
-  const m = ok(await supabaseAdmin.from('members').select('user_id, code, name, phone').eq('code', code).limit(1))[0]
+export async function deskMember(by: { code: string } | { phone: string }) {
+  const q = supabaseAdmin.from('members').select('user_id, code, name, phone')
+  const m = ok(await ('code' in by ? q.eq('code', by.code) : q.eq('phone', by.phone)).limit(1))[0]
   if (!m) return null
   const [b, points, stamps] = await Promise.all([
     loadBalances(supabaseAdmin, m.user_id),
     supabaseAdmin.from('points_ledger').select('created_at, kind, points, receipt_no, outlet:outlets(name)').eq('member_id', m.user_id).order('id', { ascending: false }).limit(10),
-    supabaseAdmin.from('stamp_events').select('created_at, kind, qty, outlet:outlets(name)').eq('member_id', m.user_id).order('id', { ascending: false }).limit(10)])
-  const history: DeskEntry[] = [
-    ...ok(points).map((l) => ({ at: l.created_at, kind: l.kind, points: l.points, outlet: l.outlet?.name ?? null, receiptNo: l.receipt_no })),
-    ...ok(stamps).map((e) => ({ at: e.created_at, kind: e.kind as StampEntry['kind'], qty: e.qty, outlet: e.outlet.name }))]
+    supabaseAdmin.from('stamp_events').select('created_at, kind, qty, receipt_no, outlet:outlets(name)').eq('member_id', m.user_id).order('id', { ascending: false }).limit(10)])
+  const history: DeskEntry[] = ok(points).map((l) => ({ at: l.created_at, kind: l.kind, points: l.points, stamps: 0, outlet: l.outlet?.name ?? null, receiptNo: l.receipt_no }))
+  for (const e of ok(stamps)) {
+    const same = e.receipt_no && history.find((h) => h.receiptNo === e.receipt_no && h.outlet === e.outlet.name)
+    if (same) same.stamps = e.qty
+    else history.push({ at: e.created_at, kind: e.kind, points: 0, stamps: e.kind === 'redeem' ? -e.qty : e.qty, outlet: e.outlet.name, receiptNo: e.receipt_no })
+  }
   return { id: m.user_id, code: m.code, name: m.name, phone: m.phone, ...b.points, tier: b.tier.name, history: history.sort((x, y) => y.at.localeCompare(x.at)).slice(0, 10) }
+}
+
+/** What a member wants for their points. `price`: what the item normally costs. */
+export type DeskRequest = { id: string; item: string; image: string | null; price: number | null; points: number; outlet: { id: string; name: string }; status: string; expired: boolean; soldOut: boolean }
+/** The request in a member's QR code, or without a code the one that is still open. Call only after the staff check. */
+export async function deskRequest(memberId: string, id?: string): Promise<DeskRequest | null> {
+  const dayAgo = new Date(Date.now() - 86400_000).toISOString() // as in confirm_counter_redemption
+  const q = supabaseAdmin.from('counter_redemptions').select('id, points, status, requested_at, product:products(id, name, image_path, archived), outlet:outlets(id, name)').eq('member_id', memberId)
+  const r = ok(await (id ? q.eq('id', id) : q.eq('status', 'requested').gt('requested_at', dayAgo)).order('requested_at', { ascending: false }).limit(1))[0]
+  if (!r) return null
+  const here = ok(await supabaseAdmin.from('outlet_products').select('price, available').eq('product_id', r.product.id).eq('outlet_id', r.outlet.id).limit(1))[0]
+  return { id: r.id, item: r.product.name, image: r.product.image_path, price: here?.price ?? null, points: r.points, outlet: r.outlet, status: r.status,
+    expired: Date.parse(r.requested_at) < Date.parse(dayAgo), soldOut: r.product.archived || !here?.available }
 }
 
 export type DeskRules = { earnRate: number; maxDrinks: number }

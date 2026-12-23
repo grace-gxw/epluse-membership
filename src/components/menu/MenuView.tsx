@@ -2,148 +2,116 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Orbit } from '@/components/home/Orbit'
-import { RunningBand } from '@/components/home/RunningBand'
-import { categoryId, flatItems, itemCount, searchMenu, type MenuData, type MenuItem } from '@/lib/menu'
-import { useReducedMotion } from '@/lib/motion'
-import { toast } from '@/lib/toast'
-import { DrinkPanel } from './DrinkPanel'
+import { Cart } from '@/components/checkout/Cart'
+import { storesHref } from '@/components/site/nav'
+import { Disc, Icon, Photo } from '@/components/site/ui'
+import { STAMP_CUPS } from '@/content/brand'
+import { NEW_IDS } from '@/content/home'
+import { useBag } from '@/lib/bag'
+import { LAST_OUTLET, remember } from '@/lib/device'
+import { flatItems, searchMenu, type MenuCategory, type MenuData, type MenuItem } from '@/lib/menu'
+import { ItemSheet } from './ItemSheet'
 import { Price } from './Price'
-import { useAddToBag, type MenuCtx } from './useAddToBag'
+import type { MenuCtx } from './useAddToBag'
 
-type Actions = { open: (m: MenuItem) => void; quick: (m: MenuItem) => boolean }
+/** Drawn cups of the stamp card for the drinks, by category name; [cup, height]. */
+const CUPS: [RegExp, number, number][] = [[/non.?coffee/i, 9, 34], [/signature/i, 3, 28], [/matcha/i, 8, 21], [/tea/i, 7, 28], [/spark/i, 5, 32], [/coffee/i, 0, 20]]
+const FRIES = <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 18L10 6l4-1 2 12M17 17L17 3h4v14M23 17l3-13 4 1-3 13" fill="#b9793f" stroke="#4a2716" /><path d="M8 17c7 4 17 4 24 0l-3 19H11z" fill="#fff" stroke="#4a2716" /></svg>
 
-/** "Add" turns into "Added" for a moment once the item is in the bag. */
-function AddButton({ m, act }: { m: MenuItem; act: Actions }) {
-  const [ok, setOk] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const click = () => {
-    if (m.panel) { act.open(m); return }
-    if (!act.quick(m)) return
-    setOk(true)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOk(false), 1400)
-  }
-  return <button className={`e2-add${ok ? ' ok' : ''}`} aria-label={`Add ${m.name} to bag`} onClick={click}>{ok ? 'Added' : 'Add'}</button>
+function CategoryIcon({ c }: { c: MenuCategory }) {
+  if (c.items.every((i) => i.kind === 'food')) return FRIES
+  const [, cup, height] = CUPS.find(([r]) => r.test(c.name)) ?? [null, 4, 34]
+  return <img src={STAMP_CUPS[cup].on} alt="" style={{ height, width: 'auto' }} />
 }
 
-function Card({ m, ctx, member, act }: { m: MenuItem; ctx: MenuCtx; member: boolean; act: Actions }) {
-  const href = m.panel ? `/menu/${ctx.outlet}?drink=${m.id}` : `/menu/${ctx.outlet}/${m.id}`
-  const go = (e: React.MouseEvent) => { if (m.panel) { e.preventDefault(); act.open(m) } }
+type Wait = { closed: string | null; queue: number | null; minutes: number }
+const COUNT = ['No new cups', 'One new cup', 'Two new cups', 'Three new cups', 'Four new cups']
+
+/** The menu of one store: who waits before you, the categories on the left that follow the list, and one panel for every item. */
+export function MenuView({ menu, ctx, wait, usual, open, category }: { menu: MenuData; ctx: MenuCtx; wait: Wait; usual: number[]; open: number | null; category: string | null }) {
+  const [bag] = useBag()
+  const [q, setQ] = useState<string | null>(null) // null: the search field is away
+  const [shown, setShown] = useState(open)
+  const [at, setAt] = useState(0)
+  const list = useRef<HTMLDivElement>(null), rail = useRef<HTMLElement>(null)
+  const items = useMemo(() => new Map(flatItems(menu).map((i) => [i.id, i])), [menu])
+  // What has a photo comes first.
+  const cats = useMemo(() => menu.categories.map((c) => ({ ...c, items: [...c.items].sort((a, b) => Number(!!b.img) - Number(!!a.img)) })), [menu])
+  const pick = (ids: number[]) => ids.map((id) => items.get(id)).filter((i) => !!i)
+  const usuals = pick(usual), fresh = pick(NEW_IDS), first = usuals.length || fresh.length ? 1 : 0
+  const found = q?.trim() ? searchMenu(cats, q).flatMap((c) => c.items) : null
+  const member = !!ctx.member
+
+  const sections = () => [...(list.current?.querySelectorAll<HTMLElement>(':scope > section') ?? [])]
+  const jump = (i: number, smooth: boolean) => {
+    const s = sections()[i]
+    if (s) list.current!.scrollTo({ top: s.offsetTop, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' })
+  }
+  const spy = () => {
+    const l = list.current!
+    let on = 0
+    if (l.scrollTop + l.clientHeight >= l.scrollHeight - 2) on = sections().length - 1
+    else sections().forEach((s, i) => { if (s.offsetTop <= l.scrollTop + 60) on = i })
+    setAt(on)
+  }
+  useEffect(() => { remember(LAST_OUTLET, ctx.outlet) }, [ctx.outlet])
+  // A promo opens the menu at its category.
+  useEffect(() => { const i = menu.categories.findIndex((c) => c.name === category); if (i >= 0) jump(i + first, false) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { rail.current?.children[at]?.scrollIntoView({ block: 'nearest' }) }, [at])
+
+  const close = () => {
+    setShown(null)
+    if (location.search) history.replaceState(null, '', location.pathname) // the link that opened it had ?item=
+  }
+  const row = (m: MenuItem) => (
+    <li key={m.id}>
+      <button type="button" className={'it' + (m.available ? '' : ' off')} aria-haspopup="dialog" onClick={() => setShown(m.id)}>
+        <Photo src={m.img} />
+        <span><b>{m.name}</b>{m.isNew && <span className="tag">New</span>}{m.desc && <span className="ds">{m.desc}</span>}
+          <span className="row sp"><Price m={m} member={member} />{m.available ? <span className="pl"><Icon n="plus" /></span> : <span className="mut sm">Sold out today</span>}</span></span>
+      </button>
+    </li>
+  )
+  const railButton = (i: number, name: string, icon: React.ReactNode) => (
+    <button key={name} type="button" className={i === at && !found ? 'on' : ''} aria-current={i === at && !found ? 'true' : undefined}
+      onClick={() => { if (q !== null) { setQ(null); requestAnimationFrame(() => jump(i, false)) } else jump(i, true) }}><span className="ri">{icon}</span>{name}</button>
+  )
+  const item = shown === null ? undefined : items.get(shown)
+
   return (
-    <article className={`e2-c rv2${m.available ? '' : ' off'}`}>
-      <Link href={href} onClick={go} aria-label={m.name}>
-        {m.tag && <span className={`tg${m.tag === 'new' ? ' new' : ''}`}>{m.tag === 'new' ? 'New' : 'Signature'}</span>}
-        <div className="e2-ph"><img loading="lazy" decoding="async" src={m.img!} alt={m.name} /></div>
-      </Link>
-      <div className="tx">
-        <h3><Link href={href} onClick={go}>{m.name}</Link></h3>
-        {m.desc && <p>{m.desc}</p>}
-        <div className="ft"><span className="pr"><Price m={m} member={member} /></span>
-          {m.available ? <AddButton m={m} act={act} /> : <span className="so">Sold out today</span>}
+    <div className={'menu' + (bag.lines.length ? ' has-bag' : '')}>
+      <div className="mh">
+        <div className="row sp"><h1>Pickup</h1><button type="button" className="ic" aria-label="Search the menu" aria-expanded={q !== null} onClick={() => setQ(q === null ? '' : null)}><Icon n={q === null ? 'search' : 'close'} /></button></div>
+        <Link className="store" href={storesHref({ next: `/menu/${ctx.outlet}` })} aria-label={`${menu.outlet.name}, ${menu.outlet.sub}. Change store`}><Icon n="pin" /><span>{menu.outlet.name}, {menu.outlet.sub}</span><Icon n="next" /></Link>
+        <div className="wait">
+          {!wait.closed && wait.queue !== null && <i style={{ width: `${Math.min(100, (wait.queue / 15) * 100)}%` }} />}
+          <span>{wait.closed ? `${wait.closed}. You can look around.` : <>{wait.queue ? <><b>{wait.queue}</b> {wait.queue === 1 ? 'cup' : 'cups'} ahead of you, about </> : wait.queue === 0 ? 'No queue, about ' : 'Ready in about '}<b>{wait.minutes}</b> minutes</>}</span>
+        </div>
+        {q !== null && <input className="srch" type="search" autoFocus placeholder="Latte, matcha, fries" aria-label="Search the menu" value={q} onChange={(e) => { setQ(e.target.value); list.current?.scrollTo(0, 0) }} />}
+      </div>
+      <div className="split">
+        <nav className="rail" aria-label="Menu categories" ref={rail}>
+          {first > 0 && railButton(0, 'For you', <Disc n={4} />)}
+          {cats.map((c, i) => railButton(i + first, c.name, <CategoryIcon c={c} />))}
+        </nav>
+        <div className="list" ref={list} onScroll={spy} tabIndex={-1}>
+          {found ? <><h2 role="status">{found.length ? 'Results' : 'Nothing by that name'}</h2>{found.length ? <ul>{found.map(row)}</ul> : <p className="mut">Try a shorter word, like latte or rice.</p>}</> : <>
+            {first > 0 && (
+              <section aria-label="For you">
+                {usuals.length > 0 && <><h2>Your usuals</h2><ul>{usuals.map(row)}</ul></>}
+                {fresh.length > 0 && (
+                  <div className="feat"><h2>New this season</h2><p className="sm">{fresh.every((i) => i.kind === 'drink') && COUNT[fresh.length] ? `${COUNT[fresh.length]} on the bar.` : 'Just added to the menu.'}</p>
+                    <ul>{fresh.map((m) => <li key={m.id}><button type="button" className={m.available ? '' : 'off'} aria-haspopup="dialog" onClick={() => setShown(m.id)}><Photo src={m.img} /><span>{m.name}<span className="mut">{m.available ? <Price m={m} member={member} /> : 'Sold out today'}</span></span></button></li>)}</ul>
+                  </div>
+                )}
+              </section>
+            )}
+            {cats.map((c) => <section key={c.name} aria-label={c.name}><h2>{c.name}</h2><ul>{c.items.map(row)}</ul></section>)}
+          </>}
         </div>
       </div>
-    </article>
-  )
-}
-
-function Row({ m, ctx, member, act }: { m: MenuItem; ctx: MenuCtx; member: boolean; act: Actions }) {
-  const href = m.panel ? `/menu/${ctx.outlet}?drink=${m.id}` : `/menu/${ctx.outlet}/${m.id}`
-  return (
-    <div className="e2-row">
-      <Link href={href} onClick={(e) => { if (m.panel) { e.preventDefault(); act.open(m) } }}>{m.name}</Link>
-      <span className="pr"><Price m={m} member={member} /></span>
-      {m.available ? <AddButton m={m} act={act} /> : <span className="so">Sold out</span>}
-    </div>
-  )
-}
-
-/** The menu of one outlet: search, a category bar that sticks under the header, photo cards and plain rows. */
-export function MenuView({ menu, ctx, openDrink }: { menu: MenuData; ctx: MenuCtx; openDrink: number | null }) {
-  const reduced = useReducedMotion()
-  const bag = useAddToBag(ctx)
-  const [q, setQ] = useState('')
-  const [panel, setPanel] = useState<number | null>(openDrink)
-  const [active, setActive] = useState(0)
-  const nav = useRef<HTMLElement>(null)
-  const items = useMemo(() => new Map(flatItems(menu).map((i) => [i.id, i])), [menu])
-  const cats = searchMenu(menu.categories, q)
-  const member = bag.isMember
-
-  const act: Actions = {
-    open: (m) => { if (!m.available) toast('Sold out today'); else setPanel(m.id) },
-    quick: (m) => bag.quick(m),
-  }
-  const closed = () => {
-    setPanel(null)
-    // The link that opened it was ?drink=<id>; leave the address as a plain menu.
-    if (new URLSearchParams(location.search).has('drink')) history.replaceState(null, '', location.pathname)
-  }
-
-  // The category bar sits just under the header and follows the section being read.
-  useEffect(() => {
-    const links = () => [...(nav.current?.querySelectorAll<HTMLElement>('a') ?? [])]
-    let last = -1
-    const update = () => {
-      const el = nav.current
-      if (!el) return
-      const hd = document.getElementById('hd')
-      el.style.top = (hd ? Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) : 0) + 'px'
-      const ls = links()
-      let on = 0
-      ls.forEach((a, i) => { const s = document.getElementById(a.getAttribute('href')!.slice(1)); if (s && s.getBoundingClientRect().top < 180) on = i })
-      setActive(on)
-      if (on !== last && ls[on]) {
-        last = on
-        const inner = el.querySelector('.nv')!
-        inner.scrollTo({ left: ls[on].offsetLeft - inner.clientWidth / 2 + ls[on].clientWidth / 2, behavior: reduced ? 'auto' : 'smooth' })
-      }
-    }
-    let raf = 0
-    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update) }
-    update()
-    addEventListener('scroll', onScroll, { passive: true })
-    addEventListener('resize', onScroll)
-    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); cancelAnimationFrame(raf) }
-  }, [cats.length, reduced])
-
-  const panelItem = panel !== null ? items.get(panel) : undefined
-
-  return (
-    <div className="e2 e2-menu">
-      <section className="e2-mh"><div className="e2-w"><div className="g">
-        <div className="tx"><div><h1 className="e2-d">Order ahead, skip the wait.</h1><p className="e2-p">Pickup at {menu.outlet.sub}.</p></div>
-          <label className="e2-q"><input className="srch" placeholder="Latte, matcha, fries…" aria-label="Search the menu" value={q} onChange={(e) => setQ(e.target.value)} /></label></div>
-      </div></div></section>
-      <RunningBand />
-      <nav className="e2-nav" aria-label="Menu categories" ref={nav}>
-        <div className="nv">
-          {cats.map((c, i) => (
-            <a key={c.name} href={`#${categoryId(c.name)}`} className={i === active ? 'on' : ''}
-              onClick={(e) => { e.preventDefault(); document.getElementById(categoryId(c.name))?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }) }}>{c.name}</a>
-          ))}
-        </div>
-      </nav>
-      {cats.length ? cats.map((c, ci) => {
-        const photo = c.items.filter((i) => i.img), plain = c.items.filter((i) => !i.img)
-        return (
-          <section key={c.name} className="e2-cat" data-alt={ci % 2} id={categoryId(c.name)}><div className="e2-w">
-            <div className="hd rv2"><div className="t"><h2 className="e2-h">{c.name}</h2><span className="e2-cn">{itemCount(c.items.length)}</span></div></div>
-            {photo.length > 0 && <div className="e2-grid">{photo.map((m) => <Card key={m.id} m={m} ctx={ctx} member={member} act={act} />)}</div>}
-            {plain.length > 0 && (
-              <div className="e2-also">
-                {photo.length > 0 && <span className="e2-lab">Also on the menu</span>}
-                {plain.map((m) => <Row key={m.id} m={m} ctx={ctx} member={member} act={act} />)}
-              </div>
-            )}
-          </div></section>
-        )
-      }) : (
-        <div className="e2-w e2-none"><div className="e2-mas sm"><Orbit name="e2o" /></div><h2 className="e2-h">Nothing by that name.</h2>
-          <p className="e2-p" style={{ marginTop: 10 }}>Try a shorter word, like &quot;latte&quot; or &quot;rice&quot;.</p></div>
-      )}
-      {panelItem && <DrinkPanel key={panelItem.id} m={panelItem} ctx={ctx} onClosed={closed} />}
+      <Cart />
+      {item && <ItemSheet key={item.id} m={item} ctx={ctx} menu={items} onClose={close} />}
     </div>
   )
 }

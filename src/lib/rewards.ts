@@ -1,5 +1,5 @@
 import { dayText } from './dates'
-import type { PointsEntry } from './member-data'
+import type { Birthday, PointsEntry } from './member-data'
 import { flatItems, type MenuData, type MenuItem } from './menu'
 import { pickupNo } from './order-view'
 import { tierFor } from './tiers'
@@ -33,3 +33,17 @@ export function pointsText(e: PointsEntry): string {
 
 export const expiryText = (at: string | null, points: number): string | null =>
   at ? `${points} ${points === 1 ? 'point expires' : 'points expire'} on ${dayText(at)}` : null
+
+/** How many rewards wait to be collected: free drinks from full stamp cards, and the birthday one in its month. */
+export const waiting = (stamps: number, goal: number, birthday: Birthday, birthdayPoints: number): number =>
+  Math.floor(stamps / goal) + (birthday === 'claimable' && birthdayPoints > 0 ? 1 : 0)
+
+/** Up to four points prices for the ruler, the dearest always, never so close that the numbers touch. */
+export function rulerMarks(costs: number[]): number[] {
+  const max = Math.max(...costs), marks: number[] = []
+  for (const c of [...new Set(costs)].sort((a, b) => b - a)) if (!marks.length || (marks.at(-1)! - c) / max >= 0.2) marks.push(c)
+  return marks.slice(0, 4).reverse()
+}
+
+/** Quarters of the disc for a tier: the first shows one, the highest all four. */
+export const tierQuarters = (i: number, count: number): number => (count < 2 ? 4 : 1 + Math.floor((i * 3) / (count - 1)))

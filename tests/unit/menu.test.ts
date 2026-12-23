@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { drinkGroups, type OptionGroup } from '@/lib/options'
 import {
-  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, itemCount, mergePairs, memberOff, priceOf, redeemState, searchMenu, selectionOf,
+  buildLine, buildMenu, choicesOf, committedPoints, defaultSelection, lineProblem, memberOff, mergePairs, OAT_MILK, priceOf, redeemState, searchMenu, selectionOf,
   type MenuItem,
 } from '@/lib/menu'
 import type { CategoryRow, ProductRow } from '@/lib/file-data'
@@ -9,7 +9,7 @@ import type { CatalogueItem } from '@/lib/pricing'
 
 const latteGroups = drinkGroups({ temps: 'both', sugar: true, ice: true, milk: true }, 9000)
 const item = (o: Partial<MenuItem> = {}): MenuItem => ({ id: 2003, name: 'Latte', category: 'Coffee', desc: null, img: null, kind: 'drink', price: 42000,
-  memberDiscount: 5000, available: true, groups: latteGroups, panel: true, pts: null, tag: null, pair: null, ...o })
+  memberDiscount: 5000, available: true, groups: latteGroups, pts: null, isNew: false, ...o })
 const oat = { Milk: 'Oat Milk' }
 
 describe('the line a customer adds', () => {
@@ -21,8 +21,8 @@ describe('the line a customer adds', () => {
     expect(guest.line.seenUnitPrice).toBe(51000)
     expect(member.line.seenUnitPrice).toBe(46000)
     expect(guest.line.options).toEqual([
-      { group: 'Temperature', choice: 'Iced', price: 0 }, { group: 'Sweetness', choice: 'Regular Sugar', price: 0 },
-      { group: 'Ice', choice: 'Regular Ice', price: 0 }, { group: 'Milk', choice: 'Oat Milk', price: 9000 },
+      { group: 'Temperature', choice: 'Iced', price: 0 }, { group: 'Ice', choice: 'Regular Ice', price: 0 },
+      { group: 'Sweetness', choice: 'Regular Sugar', price: 0 }, { group: 'Milk', choice: 'Oat Milk', price: 9000 },
     ])
   })
   test('a hot drink carries no ice', () => {
@@ -43,13 +43,13 @@ describe('the line a customer adds', () => {
   })
   test('a required group without a pick cannot be added', () => {
     const g: OptionGroup[] = [{ name: 'Size', required: true, choices: [{ name: 'Small', price: 0 }, { name: 'Large', price: 5000 }] }]
-    const m = item({ groups: g, kind: 'food', panel: false })
+    const m = item({ groups: g, kind: 'food' })
     expect(defaultSelection(g)).toEqual({})
     expect(buildLine(m, {}, 1, '', { isMember: false }).error).toBe('Pick a Size')
     expect(buildLine(m, { Size: 'Large' }, 1, '', { isMember: false }).error).toBeNull()
   })
   test('Espresso has no groups, so one tap adds it', () => {
-    const m = item({ name: 'Espresso', price: 20000, groups: [], panel: false })
+    const m = item({ name: 'Espresso', price: 20000, groups: [] })
     const r = buildLine(m, defaultSelection(m.groups), 1, '', { isMember: false })
     expect(r.error).toBeNull()
     expect(r.line.options).toEqual([])
@@ -92,26 +92,22 @@ describe('the menu', () => {
   const cats: CategoryRow[] = [{ id: 1, name: 'Coffee', sort: 1, hidden: false }, { id: 2, name: 'Signature Drinks', sort: 2, hidden: false }, { id: 3, name: 'Desserts', sort: 3, hidden: true }]
   const p = (id: number, name: string, category_id: number, kind: ProductRow['kind'], drink = kind === 'drink'): ProductRow => ({ id, name, category_id, kind, description: null,
     image_path: null, drink_profile: drink ? { temps: 'both', sugar: true, ice: true, milk: true } : null, option_groups: [], pair_product_id: null, archived: false })
-  const products = [p(2001, 'Espresso', 1, 'drink', false), p(2003, 'Latte', 1, 'drink'), p(2011, 'Donut Latte', 2, 'drink'), p(2101, 'Caramel Macchiato', 1, 'drink'), p(54, 'Tiramisu', 3, 'display')]
+  const products = [p(2001, 'Espresso', 1, 'drink', false), p(2003, 'Latte', 1, 'drink'), p(2011, 'Donut Latte', 2, 'drink'), p(2101, 'Caramel Macchiato', 1, 'drink'), p(54, 'Tiramisu', 3, 'display'), p(OAT_MILK, 'Oat Milk (Additional)', 1, 'drink', false)]
   const ci = (id: number, name: string, extra: Partial<CatalogueItem> = {}): [number, CatalogueItem] => [id, { id, name, price: 40000, available: true, archived: false, orderable: true, ingredientCost: null, memberDiscount: 0, ...extra }]
-  const items = new Map([ci(2001, 'Espresso'), ci(2003, 'Latte', { ingredientCost: 13500 }), ci(2011, 'Donut Latte'), ci(2101, 'Caramel Macchiato')])
+  const items = new Map([ci(2001, 'Espresso'), ci(2003, 'Latte', { ingredientCost: 13500 }), ci(2011, 'Donut Latte'), ci(2101, 'Caramel Macchiato'), ci(OAT_MILK, 'Oat Milk (Additional)')])
   const menu = buildMenu({ outlet: { id: 'gmp', name: 'E+E GMP', short_name: 'Gajah Mada Plaza' }, categories: cats, products, items, groups: new Map(), pointsDivisor: 300 })
   const all = menu.categories.flatMap((c) => c.items)
 
-  test('lists by category order and leaves out display items and hidden categories', () => {
+  test('lists by category order and leaves out display items, hidden categories and the milk choice', () => {
     expect(menu.categories.map((c) => c.name)).toEqual(['Coffee', 'Signature Drinks'])
     expect(all.map((i) => i.id)).toEqual([2001, 2003, 2101, 2011])
     expect(menu.outlet).toEqual({ id: 'gmp', name: 'E+E GMP', sub: 'Gajah Mada Plaza' })
   })
-  test('only drinks with a profile open the panel; points price and tags follow the rules', () => {
+  test('points price and the New tag follow the rules', () => {
     const by = (id: number) => all.find((i) => i.id === id)!
-    expect(by(2001).panel).toBe(false)
-    expect(by(2003).panel).toBe(true)
     expect(by(2003).pts).toBe(45)
     expect(by(2001).pts).toBeNull()
-    expect(by(2101).tag).toBe('new')
-    expect(by(2011).tag).toBe('signature')
-    expect(by(2003).tag).toBeNull()
+    expect([2101, 2011, 2003].map((id) => by(id).isNew)).toEqual([true, false, false])
   })
   test('search keeps matching names and drops empty categories', () => {
     expect(searchMenu(menu.categories, 'LATTE').map((c) => [c.name, c.items.map((i) => i.id)])).toEqual([['Coffee', [2003]], ['Signature Drinks', [2011]]])
@@ -120,11 +116,13 @@ describe('the menu', () => {
   })
 })
 
-describe('category count', () => {
-  test('counts every listed item', () => {
-    expect(itemCount(0)).toBe('0 items')
-    expect(itemCount(1)).toBe('1 item')
-    expect(itemCount(7)).toBe('7 items')
+describe('a line that cannot be ordered as it is', () => {
+  const m = item(), { line } = buildLine(m, { ...defaultSelection(m.groups), ...oat }, 1, '', { isMember: false })
+  test('sold out, a choice that is gone, a choice with another price', () => {
+    expect(lineProblem(m, line)).toBeNull()
+    expect(lineProblem({ ...m, available: false }, line)).toBe('Sold out today')
+    expect(lineProblem(item({ groups: latteGroups.map((g) => ({ ...g, choices: g.choices.filter((c) => c.name !== 'Oat Milk') })) }), line)).toBe('Oat Milk is not available today')
+    expect(lineProblem(item({ groups: drinkGroups({ temps: 'both', sugar: true, ice: true, milk: true }, 10000) }), line)).toBe('Oat Milk has a new price, choose it again')
   })
 })
 

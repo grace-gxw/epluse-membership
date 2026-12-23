@@ -1,19 +1,21 @@
 import Link from 'next/link'
-import { Board } from '@/components/office/Board'
+import { Board, NewOrders } from '@/components/office/Board'
 import { Shell } from '@/components/office/Shell'
 import { StockButton } from '@/components/office/StockButton'
 import { OutletSelect } from '@/components/office/ui'
 import { LiveRefresh } from '@/components/site/LiveRefresh'
 import { clockId, shortDayId } from '@/lib/dates'
 import { rp } from '@/lib/money'
-import { requireCounter } from '@/lib/office'
+import { counterTitle, requireCounter } from '@/lib/office'
 import { loadBoard, loadOutletHistory, loadStock } from '@/lib/office-data'
 import { orderTag } from '@/lib/office-text'
 import { pickupNo } from '@/lib/order-view'
 
-export const metadata = { title: 'Pesanan · Staf E+E' }
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-export default async function StaffOrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export const generateMetadata = async ({ searchParams }: Props) => counterTitle('Pesanan', (await searchParams).outlet)
+
+export default async function StaffOrdersPage({ searchParams }: Props) {
   const q = await searchParams
   const { staff, outlets, outlet } = await requireCounter(q.outlet)
   if (!outlet) return <Shell staff={staff} page="orders"><p>Akun ini belum punya outlet. Minta manajemen menambahkannya.</p></Shell>
@@ -22,7 +24,8 @@ export default async function StaffOrdersPage({ searchParams }: { searchParams: 
   const out = board.soldOut
   return (
     <Shell staff={staff} page="orders" outlet={outlet}>
-      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} lost="Tidak ada koneksi. Pesanan baru belum terlihat sampai tersambung lagi." />
+      <LiveRefresh table="orders" filter={`outlet_id=eq.${outlet.id}`} lost="Tidak ada koneksi. Pesanan baru belum terlihat sampai tersambung lagi." hidden />
+      <NewOrders key={`new-${outlet.id}`} orders={board.orders.filter((o) => o.status === 'received').map((o) => ({ id: o.id, ref: o.ref, name: o.pickupName }))} />
       <div className="hd">
         <h1>Pesanan</h1>
         {outlets.length > 1 && <OutletSelect outlets={outlets} value={outlet.id} query={past ? 'show=history' : ''} />}

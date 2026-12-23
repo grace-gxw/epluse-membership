@@ -36,5 +36,5 @@ export async function requestRedemption(outlet: string, productId: number): Prom
 
 export async function signOut() {
   await (await supabaseServer()).auth.signOut()
-  redirect('/')
+  redirect('/home')
 }

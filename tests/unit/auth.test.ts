@@ -24,9 +24,9 @@ test('canUseOutlet', () => {
 
 test('safeNext only allows local paths', () => {
   expect(safeNext('/checkout?x=1')).toBe('/checkout?x=1')
-  expect(safeNext('//evil.com')).toBe('/')
-  expect(safeNext('https://evil.com')).toBe('/')
-  expect(safeNext('/\\evil.com')).toBe('/')
-  expect(safeNext(null)).toBe('/')
-  expect(safeNext(undefined)).toBe('/')
+  expect(safeNext('//evil.com')).toBe('/home')
+  expect(safeNext('https://evil.com')).toBe('/home')
+  expect(safeNext('/\\evil.com')).toBe('/home')
+  expect(safeNext(null)).toBe('/home')
+  expect(safeNext(undefined)).toBe('/home')
 })

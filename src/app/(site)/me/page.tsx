@@ -1,51 +1,58 @@
+/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link'
-import { BirthdayReward } from '@/components/member/BirthdayReward'
-import { Qr } from '@/components/member/Qr'
+import { redirect } from 'next/navigation'
+import { MemberCode } from '@/components/member/MemberCode'
+import { SheetButton } from '@/components/site/Sheet'
+import { Disc, Icon } from '@/components/site/ui'
 import { LiveRefresh } from '@/components/site/LiveRefresh'
-import { requireMember } from '@/lib/auth'
+import { LOGO, STAMP_CUPS } from '@/content/brand'
+import { getMember } from '@/lib/auth'
 import { dayText } from '@/lib/dates'
 import { loadMe } from '@/lib/member-data'
-import { isActive, pickupNo, STATUS } from '@/lib/order-view'
-import { loadMyOrders } from '@/lib/orders'
-import { memberQr } from '@/lib/qr'
-import { expiryText, pointsText, tierProgress } from '@/lib/rewards'
+import { pointsText, tierProgress, tierQuarters, waiting } from '@/lib/rewards'
 import { loadSiteSettings } from '@/lib/site-data'
+import JoinPage from '../join/page'
+import { signOut } from './actions'
 
-export const metadata = { title: 'My pass · E+E' }
+export const metadata = { title: 'Me · E+E' }
 
 export default async function MePage() {
-  const m = await requireMember('/me')
-  const [me, settings, orders] = await Promise.all([loadMe(m), loadSiteSettings(), loadMyOrders(m.userId, 5)])
-  const p = me.points, tier = tierProgress(p.lifetime, settings.tiers), expiry = expiryText(p.nextExpiryAt, p.nextExpiryPoints)
-  const active = orders.find((o) => isActive(o.status)), free = p.stamps >= p.stampGoal
+  const gate = await getMember()
+  if (gate.kind === 'needs_profile') redirect('/join/profile?next=/me')
+  if (gate.kind === 'anon') return <JoinPage searchParams={Promise.resolve({ next: '/me' })} />
+  const m = gate.member
+  const [me, settings] = await Promise.all([loadMe(m), loadSiteSettings()])
+  const p = me.points, tier = tierProgress(p.lifetime, settings.tiers), at = settings.tiers.findIndex(([n]) => n === me.tier.name)
+  const free = Math.floor(p.stamps / p.stampGoal), rest = p.stampGoal - p.stamps
   return (
-    <div className="wrap pgx acc">
+    <div className="pad me">
       <LiveRefresh table="points_ledger" filter={`member_id=eq.${m.userId}`} />
-      <h1 className="sf">Hello, {m.name.split(' ')[0]}</h1>
-      <div className="ac-pass">
-        <div>
-          <p className="ac-k">Your points</p>
-          <p className="ac-pts">{p.balance}</p>
-          {expiry && <small>{expiry}.</small>}
-          <div className="ac-tier"><p><b>{me.tier.name} member</b> <span>{tier.text}</span></p><div className="ac-bar" aria-hidden="true"><i style={{ width: `${tier.share * 100}%` }} /></div></div>
-        </div>
-        <div className="ac-code"><Qr text={memberQr(m.code)} label="Your member code" /><p><b>{m.code}</b><small>Show this at the counter to collect points and stamps.</small></p></div>
+      <div className="row sp"><h1>{m.name}</h1><SheetButton className="ic" title="My member code" name="Show my member code" label={<Icon n="qr" />}><MemberCode m={m} /></SheetButton></div>
+      <Link className="tier" href="/me/tier">
+        <img className="logo" src={LOGO} width={92} height={33} alt="" />
+        <span className="row"><Disc n={tierQuarters(at, settings.tiers.length)} /><b>{me.tier.name}</b></span>
+        <span className="sm">{tier.text}</span>
+        <span className="trk"><i style={{ width: `${tier.share * 100}%` }} /></span>
+        <span className="row sp sm"><span>{p.lifetime} lifetime points</span><span className="row go">View my tier <Icon n="next" /></span></span>
+      </Link>
+      <h2 className="sec">My account</h2>
+      <div className="acc">
+        <Link href="/me/rewards"><span>Points <Icon n="star" /></span><b className="ttl">{p.balance}</b></Link>
+        <Link href="/me/rewards?tab=mine"><span>Rewards <Icon n="gift" /></span><b className="ttl">{waiting(p.stamps, p.stampGoal, me.birthday, settings.birthdayPoints)}</b></Link>
       </div>
-      <nav className="ac-links" aria-label="My account">
-        <Link href={active ? `/orders/${active.ref}` : '/orders'}><b>{active ? `Order ${pickupNo(active.ref)}` : 'Orders'}</b><span>{active ? STATUS[active.status] : 'What you ordered before'}</span></Link>
-        <Link href="/me/perks"><b>Perks</b><span>What your points buy</span></Link>
-        <Link href="/card"><b>Stamp card</b><span>{free ? 'A free drink is ready' : `${p.stamps} of ${p.stampGoal} stamps`}</span></Link>
-        <Link href="/me/profile"><b>My details</b><span>Name, birthday, sign out</span></Link>
-      </nav>
-      {settings.birthdayPoints > 0 && <BirthdayReward state={me.birthday} />}
-      <section><h2>Points</h2>
-        <ul className="ac-items">
-          {me.history.map((e, k) => (
-            <li key={k}><span>{pointsText(e)}<small>{dayText(e.at)}{e.outlet && ` · ${e.outlet}`}</small></span><b>{e.points > 0 ? '+' : '−'}{Math.abs(e.points)}</b></li>
-          ))}
-        </ul>
-        <small className="ac-foot">You get 1 point for every Rp{settings.earnRate.toLocaleString('id-ID')} once your order is collected. Points last {settings.expiryMonths} months.</small>
-      </section>
+      <Link className="ban" href="/card">
+        <span className="grow"><b>{free ? (free === 1 ? 'A free drink is ready' : `${free} free drinks are ready`) : `${rest} ${rest === 1 ? 'stamp' : 'stamps'} to a free drink`}</b>
+          {p.stampGoal === STAMP_CUPS.length && <span className="cups">{STAMP_CUPS.map((c, i) => <img key={c.src} src={i < p.stamps ? c.on : c.src} alt="" />)}</span>}</span><Icon n="next" />
+      </Link>
+      <SheetButton className="link" title="Points history" label={<>Points history<Icon n="next" /></>}>
+        {me.history.length ? (
+          <ul>{me.history.map((e, k) => <li className="link" key={k}><span><span>{pointsText(e)}<small>{dayText(e.at)}{e.outlet && ` · ${e.outlet}`}</small></span></span><b>{e.points > 0 ? '+' : '−'}{Math.abs(e.points)}</b></li>)}</ul>
+        ) : <p>No points yet.</p>}
+        <p className="mut sm how">You get 1 point for every Rp{settings.earnRate.toLocaleString('id-ID')} once your order is collected. Points last {settings.expiryMonths} months.</p>
+      </SheetButton>
+      <Link className="link" href="/me/profile">Profile and birthday<Icon n="next" /></Link>
+      <Link className="link" href="/privacy">Privacy<Icon n="next" /></Link>
+      <form action={signOut}><button className="link">Log out<Icon n="next" /></button></form>
     </div>
   )
 }

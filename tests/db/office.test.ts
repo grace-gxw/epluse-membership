@@ -35,7 +35,7 @@ beforeEach(() => { me = anon })
 test('every action and every read is refused without the right account', async () => {
   const id = randomUUID(), member = await newMember()
   const forStaff: (() => Promise<unknown>)[] = [() => orders.setStatus(id, 'confirmed'), () => orders.setAvailability('gmp', [LATTE], false), () => stamp.findMember('gmp', 'x'), () => stamp.saveReceipt({}),
-    () => stamp.redeemFreeDrink(id, 'gmp'), () => stamp.confirmRedemption(id), () => data.loadBoard('gmp'), () => data.loadOutletHistory('gmp'), () => data.loadStock('gmp')]
+    () => stamp.redeemFreeDrink(id, 'gmp'), () => stamp.confirmRedemption(id), () => data.loadBoard('gmp'), () => data.loadOutletHistory('gmp'), () => data.loadStock('gmp'), () => data.loadNew('gmp')]
   const forBoss: (() => Promise<unknown>)[] = [() => refundOrder(id), () => catalogue.setItemsAvailable('gmp', [LATTE], false), () => catalogue.saveProduct({}), () => catalogue.setPrice(['gmp'], [LATTE], 1), () => catalogue.setCost(['gmp'], [LATTE], 1), () => catalogue.archiveProducts([LATTE], true),
     () => catalogue.moveProducts([LATTE], 1), () => catalogue.uploadPhoto(LATTE, new FormData()), () => catalogue.importProducts(''), () => catalogue.addCategory('X'), () => catalogue.renameCategory(1, 'X'),
     () => catalogue.moveCategory(1), () => catalogue.hideCategory(1, true), () => catalogue.deleteCategory(1), () => promos.savePromo({}), () => promos.setPromoActive(1, false), () => promos.uploadBanner(new FormData()), () => settings.saveSettings({}),
@@ -60,10 +60,16 @@ describe('orders', () => {
     expect(board.orders.find((o) => o.id === b.id)).toBeUndefined()
     await expect(data.loadBoard('tri')).rejects.toThrow('not found')
     expect(await orders.setStatus(b.id, 'confirmed')).toEqual(no('forbidden'))
+    expect(await data.loadNew('gmp')).toContainEqual({ id: a.id, ref: a.ref, name: 'Ann' })
+    await expect(data.loadNew('tri')).rejects.toThrow('not found')
+    await orders.setStatus(a.id, 'confirmed')
+    expect((await data.loadNew('gmp')).map((o) => o.id)).not.toContain(a.id)
+    expect(await orders.setStatus(a.id, 'confirmed')).toEqual(no('invalid_transition')) // another tablet was first
   })
   test('from received to collected: points arrive, history shows it; a refund is for management', async () => {
     const o = await placed(); as(gmp)
     for (const to of ['confirmed', 'preparing', 'ready']) expect(await orders.setStatus(o.id, to)).toEqual(ok)
+    expect(await orders.setStatus(o.id, 'completed', '/ ?')).toEqual(no('invalid_receipt')) // not silently without a receipt
     expect(await orders.setStatus(o.id, 'completed', ' gmp-77 1 ')).toEqual(ok)
     expect(await balance(o.m.id)).toMatchObject({ balance: 8 })
     expect(await sql('select receipt_no from receipts where order_id = $1', [o.id])).toEqual([{ receipt_no: 'GMP-771' }])
@@ -114,8 +120,10 @@ describe('stamp desk', () => {
     expect(await stamp.saveReceipt({ ...receipt, amount: '145000' })).toEqual(no('bad_request'))
     expect(await stamp.redeemFreeDrink(m.id, 'gmp')).toEqual(ok)
     expect(await stamp.redeemFreeDrink(m.id, 'gmp')).toEqual(no('not_enough_stamps'))
-    expect(await stamp.findMember('gmp', '  ' + m.code.toLowerCase() + ' ')).toMatchObject({ ok: true, member: { stamps: 0, balance: 14, history: [{ kind: 'redeem' }, { kind: 'stamp', qty: 10 }, { kind: 'receipt_earn', points: 14, receiptNo: 'GMP88120' }] } })
+    expect(await stamp.findMember('gmp', '  ' + m.code.toLowerCase() + ' ')).toMatchObject({ ok: true, member: { stamps: 0, balance: 14, history: [{ kind: 'redeem', stamps: -10 }, { kind: 'receipt_earn', points: 14, stamps: 10, receiptNo: 'GMP88120' }] } })
+    for (const typed of [m.phone, '0' + m.phone.slice(3), m.code.replaceAll('-', '')]) expect(await stamp.findMember('gmp', typed), typed).toMatchObject({ ok: true, member: { id: m.id } })
     expect(await stamp.findMember('gmp', 'EE-0000-0000')).toEqual(no('not_found'))
+    expect(await stamp.findMember('gmp', '0899 0000 0000')).toEqual(no('not_found'))
     await expect(stamp.findMember('tri', m.code)).rejects.toThrow('not found')
   })
   test('a redemption code: shown first, taken once, only at its outlet', async () => {
@@ -126,13 +134,28 @@ describe('stamp desk', () => {
     expect(await stamp.findMember('gmp', redemptionQr(m.code, tri))).toMatchObject({ ok: true, request: { outlet: { id: 'tri' } } })
     expect(await stamp.confirmRedemption(tri)).toEqual(no('forbidden'))
     const id = await ask('gmp')
-    expect(await stamp.findMember('gmp', redemptionQr(m.code, id))).toMatchObject({ ok: true, member: { balance: 100 }, request: { id, item: 'Latte', points: 45, status: 'requested' } })
+    const open = { id, item: 'Latte', points: 45, price: expect.any(Number), image: expect.any(String), status: 'requested', expired: false, soldOut: false }
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, id))).toMatchObject({ ok: true, asked: true, member: { balance: 100 }, request: open })
+    // Without a camera the member's code is enough: what they asked for comes along, but nobody is asked to hand it out yet.
+    expect(await stamp.findMember('gmp', m.code)).toMatchObject({ ok: true, asked: false, request: open })
+    // The code of before is gone since the member picked again.
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, tri))).toMatchObject({ ok: true, asked: true, request: null })
+    await orders.setAvailability('gmp', [LATTE], false)
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, id))).toMatchObject({ request: { soldOut: true } })
+    await orders.setAvailability('gmp', [LATTE], true)
     expect(await stamp.confirmRedemption(id)).toEqual(ok)
     expect(await stamp.confirmRedemption(id)).toEqual(no('already_confirmed'))
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, id))).toMatchObject({ asked: true, request: { status: 'confirmed' } })
+    expect(await stamp.findMember('gmp', m.code)).toMatchObject({ asked: false, request: null })
     expect(await balance(m.id)).toMatchObject({ balance: 55 })
     // A code of someone else on this card, or an old one.
-    expect(await stamp.findMember('gmp', redemptionQr((await newMember()).code, id))).toMatchObject({ ok: true, request: null })
-    expect(await stamp.findMember('gmp', redemptionQr(m.code, 'not-a-uuid'))).toMatchObject({ ok: true, request: null })
+    expect(await stamp.findMember('gmp', redemptionQr((await newMember()).code, id))).toMatchObject({ ok: true, asked: true, request: null })
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, 'not-a-uuid'))).toMatchObject({ ok: true, asked: true, request: null })
+    const old = await ask('gmp')
+    await sql("update counter_redemptions set requested_at = now() - interval '25 hours' where id = $1", [old])
+    expect(await stamp.findMember('gmp', redemptionQr(m.code, old))).toMatchObject({ asked: true, request: { expired: true } })
+    expect(await stamp.findMember('gmp', m.code)).toMatchObject({ asked: false, request: null })
+    expect(await stamp.confirmRedemption(old)).toEqual(no('request_expired'))
   })
 })
 

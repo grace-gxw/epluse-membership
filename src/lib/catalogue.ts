@@ -1,5 +1,6 @@
 import 'server-only'
 import { fileMode, fileOutletProducts, fileOutlets, fileProducts, fileSettings } from './file-data'
+import { OAT_MILK } from './menu'
 import { drinkGroups, type DrinkProfile, type OptionGroup } from './options'
 import type { CatalogueItem } from './pricing'
 import { runningPromos, type Promo } from './promos'
@@ -30,9 +31,6 @@ function loadFromFile(outlet: string, offers: Offers): OutletCatalogue {
 }
 
 type Offers = ReturnType<typeof runningPromos>
-
-/** The item behind the oat milk choice of every drink: its price is the extra charge. By number, because management can rename it. */
-const OAT_MILK = 2027
 
 function buildMaps(rows: Row[], discount: Map<number, number>) {
   const oat = rows.find((r) => r.product.id === OAT_MILK && r.available && !r.product.archived)

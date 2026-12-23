@@ -10,6 +10,8 @@ export type BagAction =
   | { type: 'replace'; key: string; line: Omit<BagLine, 'key'> }
   | { type: 'sync'; drop: number[]; dropFree?: number[]; reprice: { productId: number; from: number; to: number }[] }
   | { type: 'clear' }
+  /** The customer wants another outlet while the bag is full: ask first. */
+  | { type: 'ask'; outlet: string }
   | { type: 'dismissConflict' }
 
 const STORAGE_KEY = 'ee_bag_v1'
@@ -67,6 +69,7 @@ export function bagReducer(s: Bag, a: BagAction): Bag {
       return changed ? settle(lines, s) : s
     }
     case 'clear': return EMPTY
+    case 'ask': return s.lines.length && s.outlet !== a.outlet ? { ...s, conflict: a.outlet } : s
     case 'dismissConflict': return { outlet: s.outlet, lines: s.lines }
   }
 }

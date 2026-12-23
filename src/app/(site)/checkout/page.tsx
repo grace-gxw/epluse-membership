@@ -1,10 +1,13 @@
+import { redirect } from 'next/navigation'
 import { CheckoutForm } from '@/components/checkout/CheckoutForm'
-import { requireMember } from '@/lib/auth'
+import { getMember } from '@/lib/auth'
 import { fileMode } from '@/lib/file-data'
 
+export const metadata = { title: 'Your order · E+E' }
+
+/** A guest sees the whole order too, and signs in to place it. */
 export default async function CheckoutPage() {
-  // Without a database there are no members: the page shows the whole checkout to a guest and Place order stays off.
-  if (fileMode) return <CheckoutForm fileMode profile={null} />
-  const m = await requireMember('/checkout')
-  return <CheckoutForm fileMode={false} profile={{ name: m.name, phone: m.phone, code: m.code }} />
+  const g = await getMember()
+  if (g.kind === 'needs_profile') redirect('/join/profile?next=/checkout')
+  return <CheckoutForm fileMode={fileMode} profile={g.kind === 'member' ? { name: g.member.name, phone: g.member.phone } : null} />
 }

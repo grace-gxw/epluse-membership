@@ -46,10 +46,10 @@ const group = (name: string, def: string, choices: [string, number?][]): OptionG
 
 export function drinkGroups(p: DrinkProfile, oatPrice: number): OptionGroup[] {
   const g: OptionGroup[] = []
-  if (p.temps === 'both') g.push(group('Temperature', 'Iced', [['Hot'], ['Iced']]))
-  if (p.sugar) g.push(group('Sweetness', 'Regular Sugar', [['Regular Sugar'], ['Less Sugar']]))
+  if (p.temps === 'both') g.push(group('Temperature', 'Iced', [['Iced'], ['Hot']]))
   // Ice makes no sense on a hot-only drink, so the group is left out (see report).
   if (p.ice && p.temps !== 'hot') g.push(group('Ice', 'Regular Ice', [['Regular Ice'], ['Less Ice'], ['No Ice']]))
+  if (p.sugar) g.push(group('Sweetness', 'Regular Sugar', [['Regular Sugar'], ['Less Sugar']]))
   if (p.milk) g.push(group('Milk', 'Regular Milk', [['Regular Milk'], ['Oat Milk', oatPrice]]))
   return g
 }

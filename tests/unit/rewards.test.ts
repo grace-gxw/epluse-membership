@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { MenuItem } from '@/lib/menu'
-import { expiryText, pointsText, rewardItems, tierProgress } from '@/lib/rewards'
+import { expiryText, pointsText, rewardItems, rulerMarks, tierProgress, tierQuarters, waiting } from '@/lib/rewards'
 
-const item = (id: number, pts: number | null, o: Partial<MenuItem> = {}): MenuItem => ({ id, name: 'I' + id, category: 'Coffee', desc: null, img: null, kind: 'drink', price: 1, memberDiscount: 0, available: true, groups: [], panel: false, pts, tag: null, pair: null, ...o })
+const item = (id: number, pts: number | null, o: Partial<MenuItem> = {}): MenuItem => ({ id, name: 'I' + id, category: 'Coffee', desc: null, img: null, kind: 'drink', price: 1, memberDiscount: 0, available: true, groups: [], pts, isNew: false, ...o })
 
 test('rewards: what has a points price and is in stock, cheapest first', () => {
   const menu = { outlet: { id: 'gmp', name: 'G', sub: '' }, categories: [{ name: 'A', items: [item(1, 30), item(2, null), item(3, 12)] }, { name: 'B', items: [item(4, 5, { available: false }), item(5, 12)] }] }
@@ -38,4 +38,19 @@ describe('points history', () => {
     expect(expiryText('2026-12-31T17:00:00Z', 1)).toBe('1 point expires on 1 Jan 2027')
     expect(expiryText('2027-03-01T03:00:00Z', 20)).toBe('20 points expire on 1 Mar 2027')
   })
+})
+
+test('rewards that wait: full cards and the birthday month', () => {
+  expect(waiting(7, 10, 'later', 50)).toBe(0)
+  expect(waiting(21, 10, 'claimable', 50)).toBe(3)
+  expect(waiting(0, 10, 'claimable', 0)).toBe(0) // birthday points are switched off
+})
+test('the ruler keeps its numbers apart and always shows the dearest', () => {
+  expect(rulerMarks([14, 18, 32, 36, 38, 44, 46, 60])).toEqual([18, 32, 46, 60])
+  expect(rulerMarks([12])).toEqual([12])
+})
+test('one quarter for the first tier, four for the last', () => {
+  expect([0, 1, 2, 3].map((i) => tierQuarters(i, 4))).toEqual([1, 2, 3, 4])
+  expect([0, 1].map((i) => tierQuarters(i, 2))).toEqual([1, 4])
+  expect(tierQuarters(0, 1)).toBe(4)
 })

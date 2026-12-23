@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { agoText, cancelText, digits, grouped, ledgerText, officeError, orderTag, paidTag, phoneText, refundText } from '@/lib/office-text'
+import { agoText, cancelText, choiceText, digits, grouped, ledgerText, memberKey, officeError, orderTag, paidTag, phoneText, refundText } from '@/lib/office-text'
 import type { DeskEntry } from '@/lib/office-data'
 
 const NOW = '2026-12-23T07:00:00.000Z'
@@ -33,13 +33,31 @@ test('cancelling says what happens to the money and the points', () => {
   expect(cancelText({ ...o, pointsUsed: 14 })).toBe('Raka sudah membayar Rp50.000. Pesanan ini diteruskan ke manajemen untuk refund. 14 poin kembali ke Raka.')
 })
 
+test('a card on the board names only what is not the usual cup', () => {
+  const o = (...choices: string[]) => choiceText(choices.map((choice) => ({ group: 'x', choice, price: 0 })))
+  expect(o('Iced', 'Less Sugar', 'Regular Ice', 'Regular Milk')).toBe('Iced, Less Sugar')
+  expect(o('Hot', 'Regular Sugar', 'Oat Milk')).toBe('Hot, Oat Milk')
+  expect(o('Regular Sugar', 'Regular Ice')).toBe('')
+  expect(o('Regular Cone')).toBe('Regular Cone') // a choice management made up itself always counts
+})
+
 test('the history at the stamp desk', () => {
-  const e = (x: object) => ledgerText({ at: NOW, outlet: 'E+E GMP', ...x } as DeskEntry)
+  const e = (x: object) => ledgerText({ at: NOW, outlet: 'E+E GMP', points: 0, stamps: 0, receiptNo: null, ...x } as DeskEntry)
+  expect(e({ kind: 'receipt_earn', points: 8, stamps: 2, receiptNo: 'GMP-1' })).toEqual({ what: 'Struk GMP-1', change: '+8 poin, +2 stamp' })
   expect(e({ kind: 'receipt_earn', points: 8, receiptNo: 'GMP-1' })).toEqual({ what: 'Struk GMP-1', change: '+8 poin' })
-  expect(e({ kind: 'redeem_counter', points: -36, receiptNo: null })).toEqual({ what: 'Ditukar di kasir', change: '−36 poin' })
-  expect(e({ kind: 'stamp', qty: 2 })).toEqual({ what: 'Stamp dari struk', change: '+2 stamp' })
-  expect(e({ kind: 'redeem', qty: 10 })).toEqual({ what: 'Minuman gratis', change: '−10 stamp' })
-  expect(e({ kind: 'adjust', points: 5, receiptNo: null }).what).toBe('Koreksi poin')
+  expect(e({ kind: 'stamp', stamps: 1, receiptNo: 'GMP-2' })).toEqual({ what: 'Struk GMP-2', change: '+1 stamp' }) // too little money for a point
+  expect(e({ kind: 'redeem_counter', points: -36 })).toEqual({ what: 'Ditukar di kasir', change: '−36 poin' })
+  expect(e({ kind: 'redeem', stamps: -10 })).toEqual({ what: 'Minuman gratis', change: '−10 stamp' })
+  expect(e({ kind: 'adjust', points: 5 }).what).toBe('Koreksi poin')
+})
+
+test('who is at the counter: a scanned code, a member code in any spelling, or a phone number', () => {
+  expect(memberKey('EECARD1:EE-7K2M-Q4RD')).toEqual({ code: 'EE-7K2M-Q4RD' })
+  expect(memberKey('EECARD1:EE-7K2M-Q4RD|R|abc')).toEqual({ code: 'EE-7K2M-Q4RD', requestId: 'abc' })
+  for (const s of ['EE-7K2M-Q4RD', ' ee-7k2m-q4rd ', 'ee7k2mq4rd', '7k2m q4rd', '7K2M-Q4RD']) expect(memberKey(s), s).toEqual({ code: 'EE-7K2M-Q4RD' })
+  expect(memberKey('EEAB-CDEF')).toEqual({ code: 'EE-EEAB-CDEF' })
+  for (const s of ['0812 5550 0123', '081255500123', '+62 812-5550-0123', '6281255500123']) expect(memberKey(s), s).toEqual({ phone: '+6281255500123' })
+  expect(memberKey('nadia')).toEqual({ code: 'NADIA' })
 })
 
 test('typed amounts', () => {

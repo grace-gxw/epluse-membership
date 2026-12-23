@@ -1,0 +1,29 @@
+/* Shared by the app mockup and the landing page (web/gaya.css is a copy). Only colour, type and corners live here. */
+:root{
+--ink:#2a2724;--mut:#6f6962;--mut2:#5d554c;--line:#e6dfd5;--ivory:#f4efe7;--tint:#efe3d3;--shelf:#f3e9dc;--brown:#845e3a;
+--cta:#2a2724;--cta2:#845e3a;--dark:#2a2724;--darkm:#d8d0c6;--glow:#e2b98c;--disc:#2a2724;--soft:#d3c5b2;--fill:#e8d3b6;--stage:#d9cbb8;--stx:#40382f;
+--r:12px;--rb:6px;--rp:8px;--disp:'Comfortaa','Varela Round',sans-serif;--sans:'Inter',system-ui,sans-serif;--dw:500;--ls:-.04em}
+
+/* Hitam putih: the logo. Black discs on white; the photos and the drawn cups are the only colour. */
+:root[data-gaya=hp]{
+--ink:#121212;--mut:#5f5f5c;--mut2:#4e4e4b;--line:#dcdcd9;--ivory:#f4f4f2;--tint:#ebebe8;--shelf:#fff;--brown:#8f5320;
+--cta:#121212;--cta2:#3b3b39;--dark:#121212;--darkm:#c9c9c6;--glow:#e3a467;--disc:#121212;--soft:#c9c9c5;--fill:#d8d8d4;--stage:#dfdfdc;--stx:#3a3a38;
+--r:4px;--rb:28px;--rp:4px;--disp:'Outfit',sans-serif;--sans:'Outfit',sans-serif;--dw:600;--ls:-.018em}
+
+/* Karamel: the two inks of the hand-drawn cups. */
+:root[data-gaya=kr]{
+--ink:#35190c;--mut:#705648;--mut2:#5e4030;--line:#efdccb;--ivory:#fcefe2;--tint:#f7d7b2;--shelf:#f7d7b2;--brown:#9c4711;
+--cta:#ad4c13;--cta2:#7a320a;--dark:#35190c;--darkm:#e8d2c3;--glow:#f5aa60;--disc:#35190c;--soft:#e2bd95;--fill:#f2c391;--stage:#e8b680;--stx:#4a2614;
+--r:20px;--rb:16px;--rp:14px;--disp:'Fredoka',sans-serif;--sans:'Figtree',sans-serif;--dw:500;--ls:-.012em}
+
+/* Ube: the drink and the cake slice on the menu, with matcha as the small light on dark. */
+:root[data-gaya=ub]{
+--ink:#291838;--mut:#5f5370;--mut2:#544563;--line:#e6deee;--ivory:#f5f1f9;--tint:#e1d3f2;--shelf:#e1d3f2;--brown:#6b3d9e;
+--cta:#4a2670;--cta2:#7546a8;--dark:#2d1743;--darkm:#d6cae3;--glow:#c5da7c;--disc:#291838;--soft:#c7b4dd;--fill:#cfb8ea;--stage:#c9b4e2;--stx:#3d2952;
+--r:14px;--rb:10px;--rp:12px;--disp:'Gabarito',sans-serif;--sans:'Figtree',sans-serif;--dw:600;--ls:-.02em}
+
+/* The switch itself: a mockup control, not part of the design */
+.gy{display:flex;align-items:center;gap:4px;font:500 14px/1.2 system-ui,sans-serif;color:#222}
+.gy button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.gy button i{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.gy button[aria-pressed=true]{background:#fff;box-shadow:0 0 0 1px #0002}

@@ -1,5 +1,4 @@
-import { BagView } from '@/components/checkout/BagView'
+import { redirect } from 'next/navigation'
 
-export default function BagPage() {
-  return <BagView />
-}
+/** The bag is a panel on the menu and at checkout now. */
+export default function OldBagPage() { redirect('/checkout') }

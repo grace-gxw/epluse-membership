@@ -13,6 +13,13 @@ describe('bagReducer', () => {
     expect(s.lines[0].key).toBe(lineKey(latte))
   })
 
+  it('asks before the customer goes to another outlet, unless the bag is empty', () => {
+    const s = bagReducer(empty, { type: 'add', outlet: 'gmp', line: latte })
+    expect(bagReducer(s, { type: 'ask', outlet: 'tri' })).toEqual({ ...s, conflict: 'tri' })
+    expect(bagReducer(s, { type: 'ask', outlet: 'gmp' })).toBe(s)
+    expect(bagReducer(empty, { type: 'ask', outlet: 'tri' })).toBe(empty)
+  })
+
   it('leaves lines untouched and flags a conflict when adding from another outlet', () => {
     const s = bagReducer(empty, { type: 'add', outlet: 'gmp', line: latte })
     const t = bagReducer(s, { type: 'add', outlet: 'tri', line: { ...latte, productId: 2 } })
