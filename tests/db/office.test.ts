@@ -41,9 +41,9 @@ test('every action and every read is refused without the right account', async (
     () => catalogue.moveCategory(1), () => catalogue.hideCategory(1, true), () => catalogue.deleteCategory(1), () => promos.savePromo({}), () => promos.setPromoActive(1, false), () => promos.uploadBanner(new FormData()), () => settings.saveSettings({}),
     () => settings.saveHours('gmp', {}), () => settings.createStaff({}), () => settings.updateStaff(id, {}), () => settings.setStaffActive(id, false), () => settings.setStaffPassword(id, 'a-long-password'), () => data.loadAllOrders({ outlet: null, show: 'all' }), () => data.loadCatalogue('gmp'),
     () => data.loadProduct(LATTE, 'gmp'), () => data.loadPromos(), () => data.loadSettings(), () => data.loadInsights(null, '30d')]
-  for (const f of [...forStaff, ...forBoss]) {
-    me = anon; await expect(f(), String(f)).rejects.toThrow('redirect /staff/login')
-    me = member.who; await expect(f(), String(f)).rejects.toThrow('redirect /staff/login')
+  for (const [list, login] of [[forStaff, 'redirect /staff/login'], [forBoss, 'redirect /office/login']] as const) for (const f of list) {
+    me = anon; await expect(f(), String(f)).rejects.toThrow(login)
+    me = member.who; await expect(f(), String(f)).rejects.toThrow(login)
   }
   as(gmp); for (const f of forBoss) await expect(f(), String(f)).rejects.toThrow('not found')
   await sql('update staff set active = false where user_id = $1', [gmp.id])

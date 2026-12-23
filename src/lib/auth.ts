@@ -47,12 +47,13 @@ export async function requireMember(next: string): Promise<Member> {
 }
 
 export async function requireStaff(o: { admin?: boolean; outlet?: string } = {}): Promise<Staff> {
-  if (fileMode) redirect('/staff/login')
+  const login = o.admin ? '/office/login' : '/staff/login'
+  if (fileMode) redirect(login)
   const sb = await supabaseServer()
   const { data: { user } } = await sb.auth.getUser()
-  if (!user) redirect('/staff/login')
+  if (!user) redirect(login)
   const { data: r } = await sb.from('staff').select('user_id, name, role, active').eq('user_id', user.id).maybeSingle()
-  if (!r || !r.active) redirect('/staff/login')
+  if (!r || !r.active) redirect(login)
   const { data: so } = await sb.from('staff_outlets').select('outlet_id').eq('user_id', user.id)
   const staff: Staff = { userId: r.user_id, name: r.name, role: r.role as Staff['role'], outlets: (so ?? []).map((x) => x.outlet_id) }
   if (o.admin && staff.role !== 'admin') notFound()

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { officeSignOut } from '@/app/(office)/office/login/actions'
 import { staffSignOut } from '@/app/(staff)/staff/login/actions'
-import { LOGO } from '@/content/home'
+import { LOGO } from '@/content/brand'
 import type { Staff } from '@/lib/auth'
 import { loadWaiting } from '@/lib/office-data'
 
