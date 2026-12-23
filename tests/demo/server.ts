@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID, scryptSync } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import { handle } from '../db/api'
 import { anon, server, sql, user, type Who } from '../db/helpers'
@@ -10,8 +10,9 @@ import { DEMO_CODE, DEMO_PASSWORD } from './seed'
 const secret = randomBytes(32)
 const b64 = (s: string) => Buffer.from(s).toString('base64url')
 const sign = (s: string) => createHmac('sha256', secret).update(s).digest('base64url')
-const refreshTokens = new Map<string, string>(), passwords = new Map<string, string>(), off = new Set<string>()
-const files = new Map<string, { type: string; body: Buffer }>()
+const hash = (password: string, id: string) => scryptSync(password, id, 32).toString('hex')
+const setPassword = (id: string, password: string) => sql('update auth.users set password = $2 where id = $1', [id, hash(password, id)])
+const refreshTokens = new Map<string, string>()
 const pays = new Map<string, { amount: number; finish: string; status: string | null }>()
 
 function caller(req: IncomingMessage): Who {
@@ -21,7 +22,7 @@ function caller(req: IncomingMessage): Who {
   return sig && sign(`${head}.${body}`) === sig ? user(JSON.parse(Buffer.from(body, 'base64url').toString()).sub) : anon
 }
 
-type Account = { id: string; email: string | null; phone: string | null }
+type Account = { id: string; email: string | null; phone: string | null; password: string | null; banned: boolean }
 const profile = (u: Account) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email ?? '', phone: (u.phone ?? '').replace('+', ''), app_metadata: {}, user_metadata: {}, identities: [], created_at: new Date().toISOString() })
 function session(u: Account) {
   const expires_in = 7 * 86400, expires_at = Math.floor(Date.now() / 1000) + expires_in, refresh_token = randomUUID()
@@ -29,7 +30,7 @@ function session(u: Account) {
   const t = `${b64('{"alg":"HS256","typ":"JWT"}')}.${b64(JSON.stringify({ sub: u.id, role: 'authenticated', aud: 'authenticated', exp: expires_at, session_id: randomUUID() }))}`
   return { access_token: `${t}.${sign(t)}`, token_type: 'bearer', expires_in, expires_at, refresh_token, user: profile(u) }
 }
-const account = async (by: 'id' | 'email' | 'phone', v: string) => (await sql(`select id, email, phone from auth.users where ${by} = $1`, [v]))[0] as Account | undefined
+const account = async (by: 'id' | 'email' | 'phone', v: string) => (await sql(`select * from auth.users where ${by} = $1`, [v]))[0] as Account | undefined
 const no = (error_code: string, msg: string, status = 400) => Response.json({ code: status, error_code, msg }, { status })
 
 async function auth(who: Who, req: Request, path: string, q: URLSearchParams): Promise<Response> {
@@ -40,11 +41,11 @@ async function auth(who: Who, req: Request, path: string, q: URLSearchParams): P
   if (path === 'verify') {
     if (b.token !== DEMO_CODE) return no('otp_expired', 'Token has expired or is invalid', 403)
     const phone = '+' + b.phone.replace('+', '')
-    return Response.json(session(await account('phone', phone) ?? (await sql('insert into auth.users (phone) values ($1) returning id, email, phone', [phone]))[0] as Account))
+    return Response.json(session(await account('phone', phone) ?? (await sql('insert into auth.users (phone) values ($1) returning *', [phone]))[0] as Account))
   }
   if (q.get('grant_type') === 'refresh_token') { const u = await account('id', refreshTokens.get(b.refresh_token) ?? randomUUID()); return u ? Response.json(session(u)) : no('refresh_token_not_found', 'Invalid Refresh Token') }
   const u = await account('email', b.email.toLowerCase())
-  return u && !off.has(u.id) && b.password === (passwords.get(b.email.toLowerCase()) ?? DEMO_PASSWORD) ? Response.json(session(u)) : no('invalid_credentials', 'Invalid login credentials')
+  return u && !u.banned && (u.password ? hash(b.password, u.id) === u.password : b.password === DEMO_PASSWORD) ? Response.json(session(u)) : no('invalid_credentials', 'Invalid login credentials')
 }
 
 const page = (body: string) => new Response(`<!doctype html><meta name=viewport content="width=device-width"><title>Demo payment</title><style>body{font:16px/1.5 system-ui;max-width:360px;margin:15vh auto;padding:0 20px}a{display:block;padding:14px;margin:12px 0;border:1px solid;border-radius:8px;text-align:center;color:inherit}</style>${body}`, { headers: { 'content-type': 'text/html; charset=utf-8' } })
@@ -71,18 +72,22 @@ async function route(who: Who, req: Request): Promise<Response> {
   if (path.startsWith('/midtrans/') || path.startsWith('/pay/')) return midtrans(req, url)
   if (path.startsWith('/storage/v1/object/')) {
     const name = path.replace('/storage/v1/object/', '').replace('public/', '')
-    if (req.method === 'GET') { const f = files.get(name); return f ? new Response(new Uint8Array(f.body), { headers: { 'content-type': f.type } }) : new Response('not found', { status: 404 }) }
+    if (req.method === 'GET') { const [f] = await sql('select type, body from storage.objects where name = $1', [name]); return f ? new Response(new Uint8Array(f.body), { headers: { 'content-type': f.type } }) : new Response('not found', { status: 404 }) }
     if (who !== server) return no('forbidden', 'not allowed', 403)
-    files.set(name, { type: req.headers.get('content-type') ?? '', body: Buffer.from(await req.arrayBuffer()) })
+    await sql('insert into storage.objects (name, type, body) values ($1, $2, $3) on conflict (name) do update set type = excluded.type, body = excluded.body', [name, req.headers.get('content-type') ?? '', Buffer.from(await req.arrayBuffer())])
     return Response.json({ Key: name, Id: randomUUID() })
   }
   if (path.startsWith('/auth/v1/') && !path.startsWith('/auth/v1/admin/')) return auth(who, req, path.replace('/auth/v1/', ''), url.searchParams)
   if (path.startsWith('/auth/v1/admin/') && who !== server) return no('not_admin', 'not allowed', 403)
-  if (path === '/auth/v1/admin/users') { const b = (await req.clone().json()) as { email: string; password: string }; passwords.set(b.email, b.password) }
+  if (path === '/auth/v1/admin/users') {
+    const { password } = (await req.clone().json()) as { password: string }, made = await handle(who, req)
+    if (made.ok) await setPassword(((await made.clone().json()) as Account).id, password)
+    return made
+  }
   if (path.startsWith('/auth/v1/admin/users/') && req.method === 'PUT') {
     const id = path.split('/').pop()!, b = (await req.clone().json()) as { ban_duration?: string; password?: string }
-    if (b.ban_duration === 'none') off.delete(id); else if (b.ban_duration) off.add(id)
-    if (b.password) { const u = await account('id', id); if (u?.email) passwords.set(u.email, b.password); for (const [token, uid] of refreshTokens) if (uid === id) refreshTokens.delete(token) } // Supabase ends every session too
+    if (b.ban_duration) await sql('update auth.users set banned = $2 where id = $1', [id, b.ban_duration !== 'none'])
+    if (b.password) { await setPassword(id, b.password); for (const [token, uid] of refreshTokens) if (uid === id) refreshTokens.delete(token) } // Supabase ends every session too
   }
   if (!path.startsWith('/rest/v1/') && !path.startsWith('/auth/v1/admin/')) return new Response('not in the demo', { status: 404 })
   return handle(who, req)

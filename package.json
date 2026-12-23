@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "demo": "node scripts/demo.mjs",
+    "laragon": "node scripts/demo.mjs laragon",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

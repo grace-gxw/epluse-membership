@@ -6,15 +6,19 @@ types.setTypeParser(20, Number) // bigint counts
 types.setTypeParser(1082, (s) => s) // dates stay 'YYYY-MM-DD'
 
 // Every test file works in its own copy of the migrated and seeded database, so files can run at the same time.
-const database = 'test_' + randomUUID().replaceAll('-', '')
-const boss = new Client({ ...inject('db'), user: 'supabase_admin', password: 'postgres', database: 'template1' })
-await boss.connect()
-await boss.query(`create database ${database} template postgres`)
-await boss.end()
+// Only npm run laragon names a database: that one is used as it is.
+const kept = inject('db').database, database = kept ?? 'test_' + randomUUID().replaceAll('-', '')
+if (!kept) {
+  const boss = new Client({ ...inject('db'), user: 'supabase_admin', password: 'postgres', database: 'template1' })
+  await boss.connect()
+  await boss.query(`create database ${database} template postgres`)
+  await boss.end()
+}
 
 const base = { ...inject('db'), password: 'postgres', database, max: 6 }
 const owner = new Pool({ ...base, user: 'postgres' })
 const api = new Pool({ ...base, user: 'authenticator' })
+for (const p of [owner, api]) p.on('error', () => {}) // a server that went away is told by the next query
 afterAll(async () => { await owner.end(); await api.end() })
 
 type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any

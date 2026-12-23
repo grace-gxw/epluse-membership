@@ -27,6 +27,24 @@ Setelah mengubah migrasi, buat ulang tipe TypeScript-nya:
 npm run db:types
 ```
 
+## Database lokal di Laragon
+
+Aplikasi lengkap di atas PostgreSQL milik Laragon. Datanya tetap ada setelah dimatikan. Supabase dan Midtrans diganti tiruan yang sama dengan `npm run demo`.
+
+1. Laragon butuh PostgreSQL di `C:\laragon\bin\postgresql\postgresql-18` (folder `bin`, `lib`, dan `share` dari PostgreSQL 18 untuk Windows). Di Preferences, Services & Ports, isi port-nya 5433 kalau 5432 sudah dipakai.
+2. Di Laragon: Menu, PostgreSQL, Start PostgreSQL.
+3. Jalankan aplikasinya:
+
+   ```powershell
+   npm run laragon
+   ```
+
+Yang pertama kali membuat database `ee_membership` dan mengisinya dengan data contoh. Berikutnya, database itu dipakai apa adanya. Akun untuk masuk ada di awal `tests/demo/seed.ts`.
+
+- Alamat: `http://localhost:3200` (web), `http://app.localhost:3200`, `http://staff.localhost:3200`, `http://office.localhost:3200`.
+- Port lain: isi `LARAGON_PORT` untuk PostgreSQL dan `PORT` untuk aplikasi.
+- Mulai lagi dari data contoh, atau setelah migrasi berubah: matikan aplikasi, hapus database `ee_membership` di HeidiSQL, lalu jalankan lagi. Semua isinya hilang.
+
 ## Memasang di Supabase
 
 1. Buat proyek di region Singapore.

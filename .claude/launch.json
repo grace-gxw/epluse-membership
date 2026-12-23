@@ -30,6 +30,15 @@
         "demo"
       ],
       "port": 3000
+    },
+    {
+      "name": "laragon",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "laragon"
+      ],
+      "port": 3200
     }
   ]
 }
