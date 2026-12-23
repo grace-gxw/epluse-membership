@@ -74,7 +74,8 @@ export const HoursSchema = z.object({ openTime: Clock, closeTime: Clock, slotMin
 const Role = z.object({ name: Text(60), role: z.enum(['admin', 'staff']), outlets: z.array(OutletId).max(20) })
 const hasOutlet = (s: { role: string; outlets: string[] }) => s.role === 'admin' || s.outlets.length > 0
 export const EditStaffSchema = Role.refine(hasOutlet, 'Pick at least one outlet')
-export const NewStaffSchema = Role.extend({ email: z.email().max(200).transform((s) => s.toLowerCase()), password: z.string().min(12).max(72) }).refine(hasOutlet, 'Pick at least one outlet')
+export const Password = z.string().min(12).max(72)
+export const NewStaffSchema = Role.extend({ email: z.email().max(200).transform((s) => s.toLowerCase()), password: Password }).refine(hasOutlet, 'Pick at least one outlet')
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(day)
 /** A picture of ours: from the storage bucket or from public/. */

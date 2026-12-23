@@ -12,7 +12,7 @@ export function SalesChart({ bars, months, today }: { bars: Bar[]; months: boole
   const box = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(960), [at, setAt] = useState<number | null>(null)
   useEffect(() => {
-    const o = new ResizeObserver(() => setW(box.current!.clientWidth))
+    const o = new ResizeObserver(() => { const w = box.current!.clientWidth; if (w > 2 * LEFT) setW(w) }) // 0 before the styles are there
     o.observe(box.current!)
     return () => o.disconnect()
   }, [])
@@ -32,7 +32,7 @@ export function SalesChart({ bars, months, today }: { bars: Bar[]; months: boole
               <rect x={LEFT + slot * i} y={TOP} width={slot} height={H - BOTTOM - TOP} fill="transparent" />
               {h > 0 && <path className="b" d={`M${x(i) - w / 2} ${H - BOTTOM}v${r - h}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${H - BOTTOM}z`} />}
               {i === high && <text className="hi" x={inside(x(i), 40)} y={y(d.revenue) - 7} textAnchor="middle">{shortRp(d.revenue)}</text>}
-              {i % every === 0 && <text x={x(i)} y={H - 6} textAnchor="middle">{short(d)}</text>}
+              {i % every === 0 && <text x={inside(x(i), months ? 28 : 20)} y={H - 6} textAnchor="middle">{short(d)}</text>}
             </g>
           )
         })}

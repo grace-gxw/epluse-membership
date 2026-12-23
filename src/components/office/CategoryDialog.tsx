@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { addCategory, deleteCategory, hideCategory, moveCategory, renameCategory } from '@/app/(staff)/staff/catalogue/actions'
+import { addCategory, deleteCategory, hideCategory, moveCategory, renameCategory } from '@/app/(office)/office/catalogue/actions'
 import type { CatalogueData } from '@/lib/office-data'
 import { officeError } from '@/lib/office-text'
 import { toast } from '@/lib/toast'
@@ -12,7 +12,7 @@ export function CategoryDialog({ categories, onClose }: { categories: CatalogueD
   const { act, busy, error, setError } = useAct()
   return (
     <Dialog title="Kelola kategori" onClose={onClose}>
-      <p className="mut">Urutan di sini sama dengan urutan di aplikasi. Kategori yang dimatikan tidak tampil di menu pelanggan. Kategori yang masih berisi tidak bisa dihapus.</p>
+      <p className="mut">Urutan di sini sama dengan urutan di aplikasi. Kategori yang dimatikan tidak tampil di menu pelanggan. Kategori yang masih berisi, juga kalau isinya sudah diarsipkan, tidak bisa dihapus.</p>
       <div>
         {categories.map((c, i) => (
           <div className="crow" key={c.id}>

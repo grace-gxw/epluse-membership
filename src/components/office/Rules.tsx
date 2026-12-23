@@ -1,6 +1,6 @@
 'use client'
 import { useState, type FormEvent } from 'react'
-import { saveSettings } from '@/app/(staff)/staff/settings/actions'
+import { saveSettings } from '@/app/(office)/office/settings/actions'
 import { digits, grouped } from '@/lib/office-text'
 import type { SettingsValues } from '@/lib/schemas'
 import { toast } from '@/lib/toast'

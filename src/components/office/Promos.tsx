@@ -1,7 +1,7 @@
 'use client'
 /* eslint-disable @next/next/no-img-element */
 import { useState } from 'react'
-import { setPromoActive } from '@/app/(staff)/staff/promos/actions'
+import { setPromoActive } from '@/app/(office)/office/promos/actions'
 import { dayId, shortDayId } from '@/lib/dates'
 import { promoRule, promoState } from '@/lib/office-text'
 import type { PromoRow } from '@/lib/promos'
@@ -15,12 +15,14 @@ export function Promos({ promos, items, outlets, today }: { promos: PromoRow[]; 
   const [open, setOpen] = useState<'new' | number | null>(null)
   const { act, error } = useAct()
   const names = new Map(items.map((i) => [i.id, i.name]))
+  // What runs now comes first, then what is still to come. A paused one keeps its place: the switch must not move the card away.
+  const when = (p: PromoRow) => (today > p.ends_on ? 2 : today < p.starts_on ? 1 : 0), sorted = [...promos].sort((a, b) => when(a) - when(b) || a.starts_on.localeCompare(b.starts_on) || a.id - b.id)
   return (
     <>
       <div className="hd"><h1>Promo</h1><button className="btn" onClick={() => setOpen('new')}>Buat promo</button></div>
       <p className="rule"><b>Satu pesanan memakai satu promo.</b> Kalau pesanan cocok dengan beberapa promo, yang paling hemat dipilih otomatis.</p>
       <p className="err" role="alert">{error}</p>
-      {promos.map((p) => { const t = promoState(p, today); return (
+      {sorted.map((p) => { const t = promoState(p, today); return (
         <article className="promo" key={p.id}>
           {p.banner_path ? <img className="ban" src={p.banner_path} alt="" /> : <span className="ban">Belum ada banner</span>}
           <div>

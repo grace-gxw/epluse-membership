@@ -79,7 +79,11 @@ async function route(who: Who, req: Request): Promise<Response> {
   if (path.startsWith('/auth/v1/') && !path.startsWith('/auth/v1/admin/')) return auth(who, req, path.replace('/auth/v1/', ''), url.searchParams)
   if (path.startsWith('/auth/v1/admin/') && who !== server) return no('not_admin', 'not allowed', 403)
   if (path === '/auth/v1/admin/users') { const b = (await req.clone().json()) as { email: string; password: string }; passwords.set(b.email, b.password) }
-  if (path.startsWith('/auth/v1/admin/users/') && req.method === 'PUT') { const id = path.split('/').pop()!; if (((await req.clone().json()) as { ban_duration?: string }).ban_duration === 'none') off.delete(id); else off.add(id) }
+  if (path.startsWith('/auth/v1/admin/users/') && req.method === 'PUT') {
+    const id = path.split('/').pop()!, b = (await req.clone().json()) as { ban_duration?: string; password?: string }
+    if (b.ban_duration === 'none') off.delete(id); else if (b.ban_duration) off.add(id)
+    if (b.password) { const u = await account('id', id); if (u?.email) passwords.set(u.email, b.password); for (const [token, uid] of refreshTokens) if (uid === id) refreshTokens.delete(token) } // Supabase ends every session too
+  }
   if (!path.startsWith('/rest/v1/') && !path.startsWith('/auth/v1/admin/')) return new Response('not in the demo', { status: 404 })
   return handle(who, req)
 }

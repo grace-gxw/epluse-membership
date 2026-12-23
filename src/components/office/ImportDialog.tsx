@@ -1,12 +1,13 @@
 'use client'
 import { useState } from 'react'
-import { importProducts } from '@/app/(staff)/staff/catalogue/actions'
-import { parseImport, type ImportRow } from '@/lib/import'
+import { importProducts } from '@/app/(office)/office/catalogue/actions'
+import { parseImport, type ImportError, type ImportRow } from '@/lib/import'
 import { rp } from '@/lib/money'
 import type { CatalogueData } from '@/lib/office-data'
 import { toast } from '@/lib/toast'
 import { Dialog, useAct } from './ui'
 
+const WHY: Record<ImportError['why'], string> = { parts: 'isinya lebih dari tiga bagian', name: 'kategori atau nama kosong', long: 'nama terlalu panjang', price: 'harga tidak terbaca', twice: 'nama ini sudah ada di atas' }
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /** Many items at once, one per line. Below the field stands what every line will do. */
@@ -22,7 +23,7 @@ export function ImportDialog({ data, outlet, onClose }: { data: CatalogueData; o
       <p className="hint">Bisa juga disalin langsung dari Excel. Harga di bawah 1.000 dibaca sebagai ribuan. Harga berlaku di semua outlet.</p>
       {rows.length + errors.length > 0 && (
         <div className="slist fit"><table><tbody>
-          {errors.map((e) => <tr key={`e${e.line}`}><td>{lines[e.line - 1]}</td><td colSpan={2}><span className="tag bad">Baris {e.line} dilewati</span></td></tr>)}
+          {errors.map((e) => <tr key={`e${e.line}`}><td>{lines[e.line - 1]}</td><td colSpan={2}><span className="tag bad wrap">Baris {e.line} dilewati: {WHY[e.why]}</span></td></tr>)}
           {rows.map((r, i) => {
             const old = found(r), cat = data.categories.find((c) => same(c.name, r.category)), moves = old && cat && old.categoryId !== cat.id
             return (

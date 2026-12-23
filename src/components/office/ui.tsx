@@ -16,8 +16,8 @@ export function useAct(say: Record<string, string> = {}) {
   const running = useRef(false) // a second press before the button is drawn as disabled must not count: a free drink would be taken twice
   const act = <T extends object>(run: () => Promise<Result<T>>, then?: (r: T) => void | Promise<void>, many = false) => {
     if (!many) { if (running.current) return; running.current = true }
+    setError('') // out here, or the old message stays until the new data is there
     start(async () => {
-      setError('')
       let r: Result<T> | undefined
       try { r = await run() } catch (e) { unstable_rethrow(e) } finally { if (!many) running.current = false }
       if (!r) return setError(officeError('')) // nothing came back, so perhaps there is no connection: loading again now could lose the page
@@ -60,14 +60,35 @@ export function NumberInput({ value, onChange, ...rest }: { value: string; onCha
   return <input inputMode="numeric" autoComplete="off" {...rest} value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(/\d/.test(value) ? grouped(digits(value)) : '')} />
 }
 
+const MAX = 2 * 1024 * 1024 // the limit of the server
+/** The picture itself, or a smaller JPEG of it when it is too large to send, as most phone photos are. Null: this is not a picture we can use. */
+async function fit(file: File): Promise<File | null> {
+  if (!/^image\/(webp|png|jpeg)$/.test(file.type)) return null
+  try {
+    const b = await createImageBitmap(file)
+    if (file.size <= MAX) return file
+    const k = Math.min(1, 2000 / Math.max(b.width, b.height)), c = document.createElement('canvas'), g = c.getContext('2d')!
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k)
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height)
+    const small = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.85))
+    return small && small.size <= MAX ? new File([small], 'gambar.jpg', { type: 'image/jpeg' }) : null
+  } catch { return null }
+}
+
 export type Picked = { file: File; url: string }
 /** A picture with a button to choose another one. `children`: the picture now. */
 export function PictureInput({ label, onPick, children }: { label: string; onPick: (p: Picked | null) => void; children: ReactNode }) {
-  return <div className="ph2">{children}<label>{label} <small>WebP, PNG, atau JPEG, paling besar 2 MB</small><input type="file" accept="image/webp,image/png,image/jpeg" onChange={(e) => { const file = e.target.files?.[0]; onPick(file ? { file, url: URL.createObjectURL(file) } : null) }} /></label></div>
+  const [bad, setBad] = useState(false)
+  async function pick(input: HTMLInputElement) {
+    const chosen = input.files?.[0], file = chosen ? await fit(chosen) : null
+    setBad(!!chosen && !file)
+    if (!file) input.value = '' // so the name of a refused file does not stay there
+    onPick(file && { file, url: URL.createObjectURL(file) })
+  }
+  return <div className="ph2">{children}<label>{label} <small>WebP, PNG, atau JPEG. Yang lebih dari 2 MB dikecilkan otomatis.</small><input type="file" accept="image/webp,image/png,image/jpeg" onChange={(e) => pick(e.currentTarget)} /><span className="err" role="alert">{bad && 'Berkas ini tidak bisa dibaca sebagai gambar. Pilih gambar lain.'}</span></label></div>
 }
-/** Sends a picture. Too large is said here: the server would refuse the whole request without an answer. */
+/** Sends a picture. */
 export async function upload(p: Picked, send: (f: FormData) => Promise<Result<{ url: string }>>): Promise<Result<{ url: string }>> {
-  if (p.file.size > 2 * 1024 * 1024) return { ok: false, error: 'bad_file' }
   const f = new FormData()
   f.set('file', p.file)
   return send(f)

@@ -116,6 +116,8 @@ export async function seed() {
   await order(putri, 'tri', 3 * MIN, 'received', [i(2104, 'Iced', { qty: 2 })])
   await order(galih, 'tri', 9 * MIN, 'preparing', [i(2004, 'Hot')])
   await order(wulan, 'sem', 6 * MIN, 'confirmed', [i(2103, 'Iced'), i(2049)], { online: false, pickupIn: 30 * MIN })
+  // The tier someone had when they ordered, for the favourites per tier in the reports.
+  await sql("update orders o set tier_at_completion = private.tier_name((select b.lifetime from private.balance(o.member_id, o.created_at - interval '1 second') b)) where status = 'completed'")
   // The app numbers new orders per outlet and day: go on after the ones above.
   await sql(`insert into order_counters (outlet_id, day, n) select id, (now() at time zone 'Asia/Jakarta')::date, $1 from outlets`, [seq])
 }

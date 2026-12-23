@@ -11,9 +11,10 @@ vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => api(me) })
 vi.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error('redirect ' + to) }, notFound: () => { throw new Error('not found') } }))
 import * as orders from '@/app/(staff)/staff/orders/actions'
 import * as stamp from '@/app/(staff)/staff/stamp/actions'
-import * as catalogue from '@/app/(staff)/staff/catalogue/actions'
-import * as promos from '@/app/(staff)/staff/promos/actions'
-import * as settings from '@/app/(staff)/staff/settings/actions'
+import * as catalogue from '@/app/(office)/office/catalogue/actions'
+import * as promos from '@/app/(office)/office/promos/actions'
+import { refundOrder } from '@/app/(office)/office/orders/actions'
+import * as settings from '@/app/(office)/office/settings/actions'
 import { loadMenuPage } from '@/lib/menu-data'
 import * as data from '@/lib/office-data'
 import { redemptionQr } from '@/lib/qr'
@@ -35,10 +36,10 @@ test('every action and every read is refused without the right account', async (
   const id = randomUUID(), member = await newMember()
   const forStaff: (() => Promise<unknown>)[] = [() => orders.setStatus(id, 'confirmed'), () => orders.setAvailability('gmp', [LATTE], false), () => stamp.findMember('gmp', 'x'), () => stamp.saveReceipt({}),
     () => stamp.redeemFreeDrink(id, 'gmp'), () => stamp.confirmRedemption(id), () => data.loadBoard('gmp'), () => data.loadOutletHistory('gmp'), () => data.loadStock('gmp')]
-  const forBoss: (() => Promise<unknown>)[] = [() => catalogue.saveProduct({}), () => catalogue.setPrice(['gmp'], [LATTE], 1), () => catalogue.setCost(['gmp'], [LATTE], 1), () => catalogue.archiveProducts([LATTE], true),
+  const forBoss: (() => Promise<unknown>)[] = [() => refundOrder(id), () => catalogue.setItemsAvailable('gmp', [LATTE], false), () => catalogue.saveProduct({}), () => catalogue.setPrice(['gmp'], [LATTE], 1), () => catalogue.setCost(['gmp'], [LATTE], 1), () => catalogue.archiveProducts([LATTE], true),
     () => catalogue.moveProducts([LATTE], 1), () => catalogue.uploadPhoto(LATTE, new FormData()), () => catalogue.importProducts(''), () => catalogue.addCategory('X'), () => catalogue.renameCategory(1, 'X'),
     () => catalogue.moveCategory(1), () => catalogue.hideCategory(1, true), () => catalogue.deleteCategory(1), () => promos.savePromo({}), () => promos.setPromoActive(1, false), () => promos.uploadBanner(new FormData()), () => settings.saveSettings({}),
-    () => settings.saveHours('gmp', {}), () => settings.createStaff({}), () => settings.updateStaff(id, {}), () => settings.setStaffActive(id, false), () => data.loadAllOrders({ outlet: null, show: 'all' }), () => data.loadCatalogue('gmp'),
+    () => settings.saveHours('gmp', {}), () => settings.createStaff({}), () => settings.updateStaff(id, {}), () => settings.setStaffActive(id, false), () => settings.setStaffPassword(id, 'a-long-password'), () => data.loadAllOrders({ outlet: null, show: 'all' }), () => data.loadCatalogue('gmp'),
     () => data.loadProduct(LATTE, 'gmp'), () => data.loadPromos(), () => data.loadSettings(), () => data.loadInsights(null, '30d')]
   for (const f of [...forStaff, ...forBoss]) {
     me = anon; await expect(f(), String(f)).rejects.toThrow('redirect /staff/login')
@@ -76,7 +77,7 @@ describe('orders', () => {
     await one('apply_payment', { p_payment: (await sql('select id from payments where order_id = $1', [paid.id]))[0].id, p_status: 'paid', p_amount: 87000, p_transaction_id: 't', p_payment_type: 'qris', p_raw: {} })
     as(boss); await orders.setStatus(paid.id, 'cancelled')
     const due = await data.loadAllOrders({ outlet: null, show: 'refund_due' })
-    expect(due).toMatchObject({ refundDue: 1, orders: [{ id: paid.id, refundDue: true, outlet: { id: 'sem' } }] })
+    expect(due).toMatchObject({ refundDue: 1, orders: [{ id: paid.id, refundDue: true, outlet: { id: 'sem' }, midtransId: (await sql('select id from payments where order_id = $1', [paid.id]))[0].id }] })
     expect((await data.loadAllOrders({ outlet: 'gmp', show: 'refund_due' }))).toEqual({ orders: [], refundDue: 0 }) // the number belongs to the list below it
     const all = await data.loadAllOrders({ outlet: null, show: 'all', size: 2 })
     expect(all.orders).toHaveLength(2)
@@ -168,10 +169,10 @@ describe('catalogue', () => {
   })
   test('import: updates and creates, reports bad lines, all or nothing', async () => {
     as(boss)
-    expect(await catalogue.importProducts('Coffee; latte; 43\nNew Things; Yuzu Soda; 38\nbroken')).toEqual({ ok: true, created: 1, updated: 1, errors: [{ line: 3 }] })
+    expect(await catalogue.importProducts('Coffee; latte; 43\nNew Things; Yuzu Soda; 38\nbroken\nCoffee; Latte; 99')).toEqual({ ok: true, created: 1, updated: 1, errors: [{ line: 3, why: 'name' }, { line: 4, why: 'twice' }] })
     expect(await sql('select distinct price from outlet_products where product_id = $1', [LATTE])).toEqual([{ price: 43000 }])
     expect((await data.loadCatalogue('gmp')).categories.map((c) => c.name)).toContain('New Things')
-    expect(await catalogue.importProducts('nothing here')).toEqual({ ok: true, created: 0, updated: 0, errors: [{ line: 1 }] })
+    expect(await catalogue.importProducts('nothing here')).toEqual({ ok: true, created: 0, updated: 0, errors: [{ line: 1, why: 'name' }] })
   })
   test('categories: add, rename, move, and delete only when empty', async () => {
     as(boss)
@@ -247,6 +248,19 @@ describe('settings', () => {
     expect(await settings.setStaffActive(boss.id, false)).toEqual(no('own_account'))
     expect(await settings.updateStaff(boss.id, { name: 'Boss', role: 'staff', outlets: ['gmp'] })).toEqual(no('own_account'))
     expect(await settings.updateStaff(randomUUID(), { name: 'Ghost', role: 'admin', outlets: [] })).toEqual(no('not_found'))
+  })
+  test('a new password: for staff accounts only, and only from management', async () => {
+    const dewi = await newStaff('staff', ['gmp']), member = await newMember(), fresh = 'kopi-susu-gula-aren'
+    accountChanges.length = 0
+    as(gmp); await expect(settings.setStaffPassword(dewi.id, fresh)).rejects.toThrow('not found')
+    await expect(settings.setStaffPassword(gmp.id, fresh)).rejects.toThrow('not found') // not even their own
+    as(boss)
+    for (const bad of ['', 'x'.repeat(11), 'x'.repeat(73), 123456789012]) expect(await settings.setStaffPassword(dewi.id, bad as string)).toEqual(no('bad_password'))
+    expect(await settings.setStaffPassword(member.id, fresh)).toEqual(no('not_found')) // a customer signs in with their phone
+    expect(accountChanges).toEqual([])
+    expect(await settings.setStaffPassword(dewi.id, fresh)).toEqual(ok)
+    expect(accountChanges).toEqual([{ id: dewi.id, change: { password: fresh } }])
+    expect(JSON.stringify(await data.loadSettings())).not.toMatch(/password|kopi-susu/i)
   })
 })
 

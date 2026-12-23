@@ -3,14 +3,18 @@ import { parseImport } from '@/lib/import'
 import { HoursSchema, NewStaffSchema, ProductSchema, PromoSchema, SettingsSchema } from '@/lib/schemas'
 
 describe('parseImport', () => {
+  test('the first of two lines with the same name counts; a line with too many parts is refused', () => {
+    expect(parseImport('Tea; Earl Grey; 35\nTea; earl grey; 39\nTea; Oolong; 35; hot')).toEqual({
+      rows: [{ category: 'Tea', name: 'Earl Grey', price: 35000 }], errors: [{ line: 2, why: 'twice' }, { line: 3, why: 'parts' }] })
+  })
   test('one item per line, three separators, short prices in thousands', () => {
     expect(parseImport('Coffee; Latte; 42\nTea|Earl Grey|39000\nMatcha Series\tUbe Matcha\t48\nbad line')).toEqual({
       rows: [{ category: 'Coffee', name: 'Latte', price: 42000 }, { category: 'Tea', name: 'Earl Grey', price: 39000 }, { category: 'Matcha Series', name: 'Ube Matcha', price: 48000 }],
-      errors: [{ line: 4 }] })
+      errors: [{ line: 4, why: 'name' }] })
   })
   test('empty lines, Rp and dots are fine; half prices, empty names and too long names are not', () => {
     expect(parseImport('\r\n Coffee ; Latte ; Rp 42.000 \r\n\r\nCoffee;;42\nCoffee;Latte;42,5\nCoffee;Latte;-5\nCoffee;' + 'x'.repeat(81) + ';42\nFree;Water;0')).toEqual({
-      rows: [{ category: 'Coffee', name: 'Latte', price: 42000 }, { category: 'Free', name: 'Water', price: 0 }], errors: [{ line: 4 }, { line: 5 }, { line: 6 }, { line: 7 }] })
+      rows: [{ category: 'Coffee', name: 'Latte', price: 42000 }, { category: 'Free', name: 'Water', price: 0 }], errors: [{ line: 4, why: 'name' }, { line: 5, why: 'price' }, { line: 6, why: 'price' }, { line: 7, why: 'long' }] })
   })
 })
 

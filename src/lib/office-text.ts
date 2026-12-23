@@ -26,6 +26,8 @@ const errors: Record<string, string> = {
   bad_file: 'Pakai gambar WebP, PNG, atau JPEG, paling besar 2 MB.',
   email_taken: 'Email itu sudah punya akun.',
   own_account: 'Akun Anda sendiri tidak bisa dimatikan atau dijadikan staf.',
+  bad_password: 'Kata sandi harus 12 sampai 72 karakter.',
+  weak_password: 'Kata sandi ini terlalu mudah ditebak. Pakai yang lain.',
 }
 export const officeError = (code: string): string => (Object.hasOwn(errors, code) ? errors[code] : 'Ada gangguan. Coba lagi.')
 

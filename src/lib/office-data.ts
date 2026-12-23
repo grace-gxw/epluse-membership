@@ -46,10 +46,12 @@ async function stockOf(outlet: string): Promise<Stock[]> {
 export async function loadStock(outlet: string): Promise<Stock[]> { await requireStaff({ outlet }); return stockOf(outlet) }
 
 export type OrderFilter = 'all' | 'open' | 'completed' | 'refund_due'
+/** `midtransId`: what the Midtrans dashboard calls the order. Without it nobody finds the payment to give back. */
+export type ManagedOrder = OfficeOrder & { midtransId: string | null }
 /** Management: orders of every outlet, newest first. `before` is the createdAt of the last one already shown. */
-export async function loadAllOrders(f: { outlet: string | null; show: OrderFilter; before?: string; size?: number }): Promise<{ orders: OfficeOrder[]; refundDue: number }> {
+export async function loadAllOrders(f: { outlet: string | null; show: OrderFilter; before?: string; size?: number }): Promise<{ orders: ManagedOrder[]; refundDue: number }> {
   await requireStaff({ admin: true })
-  let q = supabaseAdmin.from('orders').select(OFFICE_ORDER)
+  let q = supabaseAdmin.from('orders').select(`${OFFICE_ORDER}, pay:payments(id)`)
   if (f.outlet) q = q.eq('outlet_id', f.outlet)
   if (f.show === 'open') q = q.in('status', OPEN)
   if (f.show === 'completed') q = q.eq('status', 'completed')
@@ -60,7 +62,7 @@ export async function loadAllOrders(f: { outlet: string | null; show: OrderFilte
   const [orders, due] = await Promise.all([
     q.order('created_at', { ascending: false }).limit(f.size ?? 50),
     owed.limit(1000)])
-  return { orders: ok(orders).map(toOffice), refundDue: ok(due).length }
+  return { orders: ok(orders).map((r) => ({ ...toOffice(r), midtransId: r.pay?.id ?? null })), refundDue: ok(due).length }
 }
 
 /** What waits: new orders at this outlet, or without an outlet (management) the refunds that are due. */

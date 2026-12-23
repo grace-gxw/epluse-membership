@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { archiveProducts, moveProducts } from '@/app/(staff)/staff/catalogue/actions'
-import { setAvailability } from '@/app/(staff)/staff/orders/actions'
+import { archiveProducts, moveProducts, setItemsAvailable } from '@/app/(office)/office/catalogue/actions'
 import { rp } from '@/lib/money'
 import type { CatalogueData, CatalogueItem } from '@/lib/office-data'
 import { categoryText } from '@/lib/office-text'
@@ -28,14 +27,14 @@ export function Catalogue({ data, outlet, outlets }: { data: CatalogueData; outl
     .sort((a, b) => order.get(a.categoryId)! - order.get(b.categoryId)! || a.name.localeCompare(b.name))
   const chosen = list.filter((p) => picked.includes(p.id)), ids = chosen.map((p) => p.id) // only what is on screen, so nobody changes an item they do not see
   const bulk = (run: () => ReturnType<typeof archiveProducts>, say: string) => act(run, () => { setPicked([]); toast(say) })
-  const n = `${ids.length} item`, close = () => setOpen(null)
+  const n = `${ids.length} item`, stock = chosen.filter(sells).map((p) => p.id), m = `${stock.length} item`, close = () => setOpen(null) // an item that is only shown is never sold out
   return (
     <>
       <div className="hd">
         <h1>Katalog</h1>
         <OutletSelect outlets={outlets} value={outlet.id} />
         <button className="btn" onClick={() => setOpen('new')}>Tambah item</button>
-        <p>{live.length} item di menu, {live.filter((p) => !p.available).length} habis di {outlet.name}. Harga dan stok diatur per outlet, dan langsung berlaku di aplikasi.</p>
+        <p>{live.length} item di menu, {live.filter((p) => !p.available).length} habis di {outlet.name}. Harga dan stok diatur per outlet, dan langsung berlaku di aplikasi dan web.</p>
       </div>
       <div className="bar">
         <input type="search" placeholder="Cari nama" aria-label="Cari nama" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -49,9 +48,9 @@ export function Catalogue({ data, outlet, outlets }: { data: CatalogueData; outl
         <div className="bulk">
           <b>{n} dipilih</b>
           {archive ? <button className="tx" disabled={busy} onClick={() => bulk(() => archiveProducts(ids, false), `${n} kembali ke menu`)}>Kembalikan ke menu</button> : <>
-            <button className="tx" disabled={busy} onClick={() => bulk(() => setAvailability(outlet.id, ids, true), `${n} tersedia di ${outlet.name}`)}>Tandai tersedia</button>
-            <button className="tx" disabled={busy} onClick={() => bulk(() => setAvailability(outlet.id, ids, false), `${n} habis di ${outlet.name}`)}>Tandai habis</button>
-            <button className="tx" disabled={busy} onClick={() => bulk(() => archiveProducts(ids, true), `${n} diarsipkan`)}>Arsipkan</button>
+            <button className="tx" disabled={busy || !stock.length} onClick={() => bulk(() => setItemsAvailable(outlet.id, stock, true), `${m} tersedia di ${outlet.name}`)}>Tandai tersedia</button>
+            <button className="tx" disabled={busy || !stock.length} onClick={() => bulk(() => setItemsAvailable(outlet.id, stock, false), `${m} habis di ${outlet.name}`)}>Tandai habis</button>
+            <button className="tx" disabled={busy} onClick={() => bulk(() => archiveProducts(ids, true), `${n} diarsipkan di semua outlet`)}>Arsipkan</button>
             <select className="short" aria-label="Pindah kategori" value="" disabled={busy} onChange={(e) => { const to = Number(e.target.value); bulk(() => moveProducts(ids, to), `${n} pindah ke ${catName.get(to)}`) }}><option value="">Pindah kategori</option>{data.categories.map((c) => <option key={c.id} value={c.id}>{categoryText(c)}</option>)}</select>
           </>}
           <button className="tx" onClick={() => setPicked([])}>Batal pilih</button>
@@ -70,7 +69,7 @@ export function Catalogue({ data, outlet, outlets }: { data: CatalogueData; outl
               <td className="hide">{catName.get(p.categoryId)}</td>
               <td className="num">{sells(p) && p.price !== null && rp(p.price)}</td>
               <td className="num hide">{sells(p) && (p.points ?? <span className="mut">Belum diisi</span>)}</td>
-              <td className="av">{!archive && sells(p) && <Switch on={p.available} label={`${p.name} tersedia`} onChange={(on) => act(() => setAvailability(outlet.id, [p.id], on), undefined, true)} />}</td>
+              <td className="av">{!archive && sells(p) && <Switch on={p.available} label={`${p.name} tersedia`} onChange={(on) => act(() => setItemsAvailable(outlet.id, [p.id], on), undefined, true)} />}</td>
               <td className="num">{archive
                 ? <button className="tx" aria-label={`Kembalikan ${p.name}`} disabled={busy} onClick={() => bulk(() => archiveProducts([p.id], false), `${p.name} kembali ke menu`)}>Kembalikan</button>
                 : <button className="tx" aria-label={`Ubah ${p.name}`} onClick={() => setOpen(p.id)}>Ubah</button>}</td>
